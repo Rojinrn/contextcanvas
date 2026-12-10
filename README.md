@@ -58,6 +58,8 @@ npm run build  # regenerate index.html
 
 See [architecture and decisions](docs/ARCHITECTURE.md), [rule sources and limits](docs/RULES.md), [verification](docs/VALIDATION.md) and [learning guide](docs/LEARNING.md).
 
+For the product direction and first-user validation, see [product goals](docs/PRODUCT.md) and [dogfooding guide](docs/DOGFOODING.md).
+
 ## Scope and next steps
 
 This is v0.1, a useful read-only prototype, not a fully compatible agent runtime. It does not evaluate global settings, project-specific plugin overrides, exact context byte limits, arbitrary YAML, all Markdown imports, permissions, semantic conflicts or actual session reads. Browser folder selection depends on browser/platform behavior, including hidden files and symlinks. Use the CLI for a trusted, stable project tree if that matters. The CLI skips observed symlinks but is not a hardened scanner for concurrently modified hostile trees. No file content is sent to a service; clicking an official source link opens its external website. No persistent storage or automatic edits.
