@@ -49,6 +49,10 @@ Review findings group nonempty instruction files with the same complete text (ig
 
 A local advisory panel explains whether the selected static agent model has recognized root guidance, needs review, or could benefit from an optional starter. It explains the purpose of instructions, docs and skills without treating any as a mandatory checklist. When no relevant root or scoped instruction is recognized, preview and download a placeholder draft with a distinct `contextcanvas-*.starter.md` filename. Verify actual commands and check existing files before renaming. No project files are written; absence from the inventory does not prove absence from disk. See [research issue #10](https://github.com/Rojinrn/contextcanvas/issues/10).
 
+### Context Budget Explorer: inspect size before a session
+
+Review UTF-8 byte totals of decoded recognized text by predicted activation status and the largest files. For Codex, simulate a configurable project-doc byte limit (default 32 KiB) against expected root-to-selected-directory instruction files. The chain identifies bytes that fit, partially fit or fall beyond the assumed limit; search filters do not change totals. For Claude Code and Cursor rules, only size breakdown is shown. No claim of actual loading, token counts, prompt size, billing or savings. Re-encoding text can differ from raw disk bytes. Global settings, trust, discovery and incomplete inventories are not modeled. See [research issue #12](https://github.com/Rojinrn/contextcanvas/issues/12).
+
 ## Architecture
 
 ```mermaid
