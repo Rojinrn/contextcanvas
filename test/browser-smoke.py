@@ -1,0 +1,24 @@
+from playwright.sync_api import sync_playwright, expect
+import json, tempfile, subprocess, os
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+os.chdir(root)
+tmp=tempfile.TemporaryDirectory()
+fixture=Path(tmp.name)/'fixture'
+(fixture/'.agents/skills/check').mkdir(parents=True)
+(fixture/'docs').mkdir()
+(fixture/'AGENTS.md').write_text('# Instructions')
+(fixture/'CLAUDE.md').write_text('@AGENTS.md\n@docs/missing.md')
+(fixture/'.agents/skills/check/SKILL.md').write_text('---\nname: check\ndescription: Review changes\n---')
+(fixture/'docs/notes.md').write_text('<script>throw Error("injected")</script>')
+(fixture/'docs/external.md').symlink_to(fixture/'AGENTS.md')
+snapshot=Path(tmp.name)/'snapshot.json'
+subprocess.run(['node','scan.mjs',str(fixture),str(snapshot)],check=True)
+snap=json.loads(snapshot.read_text()); assert len(snap['files'])==4 and snap['skipped']==1
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox']);page=b.new_page(viewport={'width':1440,'height':1000},accept_downloads=True); errors=[]; requests=[];page.on('pageerror',lambda x:errors.append(str(x)));page.on('request',lambda r:requests.append(r.url));page.set_content(Path('index.html').read_text());page.wait_for_selector('.node');assert page.locator('#total').inner_text()=='11';page.screenshot(path=str(Path(tmp.name)/'preview.png'),full_page=True);page.get_by_role('button',name='Claude Code').click();assert page.locator('#map-title').inner_text()=='Claude Code';page.locator('#map [data-path="docs/architecture.md"]').click();assert 'Imported from CLAUDE.md' in page.locator('#inspector').inner_text();page.locator('[data-view="matrix"]').click();assert page.locator('#matrix tr').count()==11;page.locator('#search').fill('architecture');assert page.locator('#matrix tr').count()==1;page.locator('#search').fill('');page.locator('#scope').fill('src/ui');page.locator('#scope').press('Tab');page.get_by_role('button',name='Codex').click();assert page.locator('#expected').inner_text()=='2';page.locator('#snapshot').set_input_files(str(snapshot));expect(page.locator("#total")).to_have_text("4");page.locator('[data-view="map"]').click();page.locator('#map [data-path="docs/notes.md"]').click();assert '<script>' in page.locator('#inspector pre').inner_text();assert not page.locator('#inspector script').count();
+ with page.expect_download() as dl:page.locator('#export').click()
+ data=json.loads(Path(dl.value.path()).read_text());assert len(data['artifacts'])==4 and 'injected' not in json.dumps(data)
+ page.locator('#folder').set_input_files(str(fixture));expect(page.locator("#scan-note")).to_contain_text("Browser folder scan");assert int(page.locator('#total').inner_text())>=3;page.locator('#demo').click();assert page.locator('#total').inner_text()=='11';assert not errors,errors;assert not [x for x in requests if x.startswith('http')],requests
+ page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(Path(tmp.name)/'mobile.png'),full_page=True);assert page.evaluate('document.documentElement.scrollWidth <= innerWidth');b.close()
+print('PASS: CLI hidden files and symlink exclusion; browser demo, agent lens, evidence, matrix, search, scope, snapshot, escaped content, audit download, folder picker, reset, no network requests, mobile width')

@@ -1,0 +1,150 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>ContextCanvas — AI context inspector</title><style>:root{color-scheme:dark;--bg:#101317;--panel:#171b20;--border:#2a3038;--text:#e9edf0;--muted:#9aa5b2;--accent:#a9e3ca;--green:#a9e3ca;--amber:#e6bf83;--blue:#a6c4ee;--gray:#929ba8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}button,input,select{font:inherit}button,.upload{cursor:pointer}button,input,select,.upload{border:1px solid var(--border);border-radius:8px;background:#1a1f25;color:var(--text);padding:9px 12px}button:hover,.upload:hover{border-color:#74877f}button:focus-visible,input:focus-visible,select:focus-visible,.upload:focus-within,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}a{color:var(--accent);font-size:12px}header{height:74px;padding:0 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:#14181c}.brand{display:flex;align-items:center;gap:12px;font-size:23px;font-weight:700;letter-spacing:-1px}.brand span{color:var(--accent)}.brand small{display:block;color:var(--muted);font:9px/1.2 monospace;letter-spacing:1.6px}.logo{display:grid;place-items:center;width:39px;height:39px;border:1px solid #4e7769;background:#213a31;border-radius:12px;color:var(--accent);font-size:26px}.top-actions{display:flex;align-items:center;gap:10px}.local{font-size:12px;color:var(--muted);margin-right:8px}.local i,.tag i{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}.local i{color:var(--green)}.primary{background:var(--accent);color:#13251c;border-color:var(--accent);font-weight:700}.quiet{background:transparent}.upload{position:relative;display:inline-block}.upload input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.layout{display:grid;grid-template-columns:224px minmax(0,1fr) 310px;min-height:calc(100vh - 74px)}.sidebar{border-right:1px solid var(--border);padding:23px 15px;display:flex;flex-direction:column;background:#14181c}.eyebrow{font:10px/1.5 monospace;letter-spacing:1.35px;color:var(--muted)}.accent{color:var(--accent)}.workspace{display:flex;gap:10px;align-items:center;padding:15px 3px 28px}.workspace b,.workspace small{display:block;overflow-wrap:anywhere}.workspace small,.agent small{font-size:11px;color:var(--muted)}.folder-icon{font-size:22px;color:var(--accent)}#agents{display:grid;gap:7px;margin:12px 0 28px}.agent{display:flex;text-align:left;gap:12px;align-items:center;background:transparent;border-color:transparent}.agent.active{border-color:#4b6c60;background:#203129;color:var(--accent)}.agent-icon{font-size:21px;width:24px;text-align:center}.agent small{display:block}.field{display:grid;gap:6px;font-size:12px;color:var(--muted);margin-top:13px}.field input,.field select{width:100%;min-width:0;font-size:12px}.side-note{font-size:12px;color:var(--muted);margin:18px 0;line-height:1.65}.sidebar-bottom{margin-top:auto;padding-top:25px;font:10px monospace;color:var(--muted);display:flex;justify-content:space-between}main{padding:26px;min-width:0}.heading{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:clamp(23px,2.4vw,36px);line-height:1.13;letter-spacing:-1.3px;margin:8px 0}h2,h3,p{margin:0}.heading p{color:var(--muted);font-size:12px;margin-top:8px}.heading button{white-space:nowrap}#error{color:#f3a5a2;font-size:12px;margin-top:10px}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 24px}.metrics article{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:15px}.metrics span,.metrics small{display:block;color:var(--muted);font-size:11px}.metrics strong{font-size:32px;font-weight:550;letter-spacing:-1px;display:block;margin:4px 0;color:var(--accent)}.tools{display:flex;gap:8px;margin-bottom:12px;align-items:center}.tabs{display:flex;gap:3px;background:#15191e;border:1px solid var(--border);border-radius:9px;padding:3px}.tabs button{border:0;background:transparent;padding:6px 11px;font-size:12px;white-space:nowrap}.tabs button[aria-pressed=true]{background:#29352f;color:var(--accent)}.tools input{margin-left:auto;min-width:0;width:180px}.tools select{max-width:128px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:13px}.map-root{display:flex;align-items:center;gap:12px;margin:18px 18px 0;padding:13px 15px;border:1px solid #486f61;background:#203129;border-radius:10px}.root-mark{font-size:26px;color:var(--accent)}.map-root small{font:9px monospace;color:var(--accent);letter-spacing:1px}.map-root h2{font-size:19px}.root-hint{margin-left:auto;font-size:11px;color:var(--muted)}.connector{height:20px;width:1px;background:#52695f;margin:auto}#map{display:grid;gap:12px;padding:0 18px 18px}.group{border:1px solid var(--border);border-radius:10px;padding:10px;background:#14181d}.group-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;color:var(--muted);font-size:11px}.nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px}.node{display:flex;gap:9px;min-width:0;text-align:left;padding:9px;background:#1d232a;border:1px solid #343c45;align-items:center}.node.selected{border-color:var(--accent);box-shadow:inset 0 0 0 1px #729989}.node span:nth-child(2){min-width:0}.node b,.node small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.node b{font-size:12px}.node small{font:10px/1.7 monospace;color:var(--muted)}.glyph{color:var(--accent);font-size:17px;flex-shrink:0}.tag{display:inline-flex;align-items:center;padding:3px 7px;font-size:10px;border-radius:5px;border:1px solid #454d57;color:var(--gray);white-space:nowrap;font-weight:600}.tag i{width:5px;height:5px}.expected{color:var(--green);background:#26372e;border-color:#416252}.conditional{color:var(--amber);background:#372f23;border-color:#68543a}.on-demand{color:var(--blue);background:#263348;border-color:#405676}.inspector{padding:25px 19px;background:#14181c;border-left:1px solid var(--border);min-width:0}.inspector h2{font-size:22px;margin-top:8px;overflow-wrap:anywhere;letter-spacing:-.6px}.path{font:11px/1.7 monospace;color:var(--muted);overflow-wrap:anywhere}.divider{height:1px;background:var(--border);margin:22px 0}.inspector h3{font-size:12px;margin-bottom:12px}.inspector h3 small{font:9px monospace;color:var(--muted);float:right}.reason{margin:12px 0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.compare{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:10px 0;font-size:12px}.inspector pre{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.8 monospace;background:#0e1114;border:1px solid var(--border);border-radius:8px;padding:12px;max-height:380px;overflow:auto;color:#d2dfd8}.findings{margin-top:15px;padding:17px}.section-title{display:flex;justify-content:space-between;align-items:center;gap:8px}.section-title h2{font-size:15px}.section-title span{font-size:11px;color:var(--muted)}.findings ul{margin:12px 0 0;padding:0;list-style:none}.findings li{border-left:2px solid var(--amber);padding:5px 10px;margin:9px 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.findings li strong,.findings li span{display:block}.findings li strong{color:var(--text)}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--border)}th{color:var(--muted);font-weight:500;white-space:nowrap}.filelink{padding:0;border:0;background:none;color:var(--accent);text-align:left;overflow-wrap:anywhere}footer{font-size:10px;color:var(--muted);margin-top:20px}.empty{padding:15px;color:var(--muted)}[hidden]{display:none!important}@media(max-width:1100px){.layout{grid-template-columns:190px minmax(0,1fr) 265px}main{padding:18px}.inspector{padding:20px 14px}.local{display:none}}@media(max-width:850px){.layout{grid-template-columns:170px minmax(0,1fr)}.inspector{grid-column:2;border-top:1px solid var(--border);border-left:0}.sidebar{grid-row:span 2}header{padding:12px;height:auto;flex-wrap:wrap;gap:12px}.top-actions{flex-wrap:wrap}.heading{align-items:flex-start}}@media(max-width:550px){.layout{display:block}.sidebar{border-right:0;border-bottom:1px solid var(--border)}#agents{grid-template-columns:repeat(3,1fr);margin:10px 0}.agent{padding:5px;gap:5px;font-size:11px}.agent-icon{display:none}.sidebar-bottom,.side-note{display:none}.workspace{padding-bottom:12px}.scope-label{margin-top:10px}.metrics article{padding:9px}.metrics strong{font-size:25px}.tools{flex-wrap:wrap}.tools input{margin-left:0;flex:1}.heading{display:block}.heading button{margin-top:12px}.root-hint{display:none}main{padding:14px}}
+</style></head><body>
+<header><div class="brand"><div class="logo">◈</div><div>context<span>canvas</span><small>ENGINEERING WORKSPACE</small></div></div><div class="top-actions"><span class="local"><i></i> Local · read only</span><button id="demo" class="quiet">Sample</button><label class="quiet upload">Import snapshot<input id="snapshot" type="file" accept=".json,application/json"></label><label class="primary upload">＋ Open folder<input id="folder" type="file" webkitdirectory multiple></label></div></header>
+<div class="layout"><aside class="sidebar"><div class="eyebrow">WORKSPACE</div><div class="workspace"><div class="folder-icon">▣</div><div><b id="project"></b><small>Context inventory</small></div></div><div class="eyebrow">AGENT LENSES</div><div id="agents"></div><div class="eyebrow scope-label">SIMULATE SESSION</div><label class="field">Working directory<input id="scope" placeholder="Root (e.g. src/ui)"></label><label class="field">Claude instruction mode<select id="claude-mode"><option value="fallback">Default / fallback</option><option value="both">Both files</option><option value="claude">CLAUDE only</option></select></label><p class="side-note">Rules predict context eligibility. They cannot prove what a model saw.</p><div class="sidebar-bottom">V0.1 <span>STATIC ANALYSIS</span></div></aside>
+<main><div class="heading"><div><div class="eyebrow accent">CONTEXT / OVERVIEW</div><h1>Know what your agents know.</h1><p id="scan-note"></p></div><button id="export" class="quiet">↓ Export audit</button></div><div id="error" role="alert"></div><div class="metrics"><article><span>Context artifacts</span><strong id="total"></strong><small>Recognized files</small></article><article><span>Expected for agent</span><strong id="expected"></strong><small>Predicted, not observed</small></article><article><span>Review findings</span><strong id="issues"></strong><small>Limited static checks</small></article></div>
+<div class="tools"><div class="tabs"><button data-view="map" aria-pressed="true">◈ Map</button><button data-view="matrix" aria-pressed="false">▦ Matrix</button></div><input id="search" type="search" aria-label="Search files" placeholder="Search paths…"><select id="category" aria-label="Artifact category"><option>All</option><option>Instructions</option><option>Skill</option><option>Rule</option><option>Knowledge</option></select></div>
+<section id="map-wrap" class="panel"><div class="map-root"><div class="root-mark">◈</div><div><small>SELECTED AGENT</small><h2 id="map-title"></h2></div><span class="root-hint">Static context map</span></div><div class="connector"></div><div id="map"></div></section><section id="matrix-wrap" class="panel table-wrap" hidden><table><thead><tr><th>Artifact</th><th>Codex</th><th>Claude Code</th><th>Cursor rules</th></tr></thead><tbody id="matrix"></tbody></table></section>
+<section class="findings panel"><div class="section-title"><h2>Review findings</h2><span>Evidence, not a score</span></div><ul id="warnings"></ul></section><footer>ContextCanvas · Project-local files only · No agent session telemetry · No network calls</footer></main>
+<aside class="inspector" id="inspector" aria-label="Artifact inspector"></aside></div><script>// Pure, deterministic project-context model. No filesystem or network access.
+const AGENTS = ['Codex','Claude Code','Cursor rules'];
+const SOURCES = {
+  Codex:'https://developers.openai.com/codex/guides/agents-md',
+  'Claude Code':'https://code.claude.com/docs/en/memory',
+  'Cursor rules':'https://cursor.com/docs/context/rules',
+  skills:'https://developers.openai.com/codex/skills',
+  claudeSkills:'https://code.claude.com/docs/en/skills'
+};
+const MAX_BYTES=262144;
+const MAX_FILES=500;
+function safePath(path) {
+  return typeof path==='string' && path.length>0 && path.length<1000 && !path.includes('\\') && !path.includes('\0') && !path.startsWith('/') && !path.split('/').some(p=>!p || p==='.' || p==='..');
+}
+function kind(path) {
+  if (!safePath(path) || path.split('/').some(p=>['.git','node_modules','dist','build','.venv','vendor'].includes(p))) return null;
+  if (/(^|\/)AGENTS(?:\.override)?\.md$/.test(path)) return 'Instructions';
+  if (/(^|\/)CLAUDE(?:\.local)?\.md$/.test(path)) return 'Instructions';
+  if (/(^|\/)\.(agents|claude|cursor)\/skills\/[^/]+\/SKILL\.md$/.test(path)) return 'Skill';
+  if (/(^|\/)\.claude\/rules\/.+\.md$/.test(path) || /(^|\/)\.cursor\/rules\/.+\.mdc$/.test(path)) return 'Rule';
+  if (/^(docs\/.*\.md|README\.md|ARCHITECTURE\.md|PRODUCT\.md|TESTING\.md|CONTRIBUTING\.md)$/.test(path)) return 'Knowledge';
+  return null;
+}
+const parent=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):'';
+const inScope=(dir,cwd)=>!dir || cwd===dir || cwd.startsWith(dir+'/');
+const base=p=>p.split('/').at(-1);
+// Deliberately limited scalar front matter, not a general YAML parser.
+function metadata(text) {
+  const match=text.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  const fields={}; if(!match)return fields;
+  for(const line of match[1].split(/\r?\n/)) { const m=line.match(/^(name|description|alwaysApply|globs|paths|disable-model-invocation):\s*(.*?)\s*$/); if(m) fields[m[1]]=m[2].replace(/^(['"])(.*)\1$/,'$2'); }
+  return fields;
+}
+function resolveRelative(from,target) {
+  if(target.startsWith('/')||target.startsWith('~')||target.includes('\\')||target.includes(':'))return null;
+  const parts=parent(from).split('/').filter(Boolean);
+  for(const p of target.split('/')) {if(p==='.'||!p)continue;if(p==='..'){if(!parts.length)return null;parts.pop();}else parts.push(p);}
+  const result=parts.join('/');return safePath(result)?result:null;
+}
+function imports(artifact) {
+  // Treat standalone @path lines as possible imports, including imported Markdown.
+  // Only standalone @path lines; fenced examples and inline code ignored.
+  const found=[];let fenced=false;
+  for(const line of artifact.text.split(/\r?\n/)) {if(/^\s*(```|~~~)/.test(line)){fenced=!fenced;continue;}if(fenced)continue;const m=line.match(/^\s*@([^\s]+)\s*$/);if(m)found.push({raw:m[1],target:resolveRelative(artifact.path,m[1])});}
+  return found;
+}
+const state=(status,reason,source)=>({status,reason,source});
+function native(a,agent,cwd,all,claudeMode) {
+  const p=a.path,b=base(p),m=metadata(a.text),dir=parent(p),claudeDir=dir.endsWith('/.claude')||dir==='.claude'?parent(dir):dir,scope=inScope(dir,cwd);
+  const no=()=>state('On demand','No automatic relationship modeled. The agent may still open this file explicitly.',SOURCES[agent]);
+  if(agent==='Codex') {
+    if(/^AGENTS(?:\.override)?\.md$/.test(b)) {
+      if(!scope)return state('Conditional','Outside the selected working directory ancestry.',SOURCES.Codex);
+      if(!a.text.trim())return state('Skipped','Empty instruction file.',SOURCES.Codex);
+      if(b==='AGENTS.md'&&all.some(x=>x.path===(dir?dir+'/':'')+'AGENTS.override.md'&&x.text.trim()))return state('Skipped','Nonempty AGENTS.override.md takes precedence here.',SOURCES.Codex);
+      return state('Expected','Repository instruction on the selected directory chain; byte budget and external settings not evaluated.',SOURCES.Codex);
+    }
+    if(p.includes('.agents/skills/'))return state(inScope(p.split('.agents/skills/')[0].replace(/\/$/,''),cwd)?'On demand':'Conditional','Skill metadata may be discovered; full instructions load when selected.',SOURCES.skills);
+  }
+  if(agent==='Claude Code') {
+    if(/^CLAUDE(?:\.local)?\.md$/.test(b))return state(inScope(claudeDir,cwd)?'Expected':'Conditional',inScope(claudeDir,cwd)?'Project instruction in selected ancestry; subject to session settings.':'May load when working inside this directory.',SOURCES[agent]);
+    if(b==='AGENTS.md') {
+      const hasClaude=all.some(x=>/^CLAUDE(?:\.local)?\.md$/.test(base(x.path))&&inScope(parent(x.path).endsWith('/.claude')||parent(x.path)==='.claude'?parent(parent(x.path)):parent(x.path),cwd));
+      if(!inScope(claudeDir,cwd))return state('Conditional','Nested guidance may load when working in its directory.',SOURCES[agent]);
+      if(claudeMode==='both'||(claudeMode==='fallback'&&!hasClaude))return state('Expected','Selected Claude instruction mode supports AGENTS.md; plugin/version assumptions apply.',SOURCES[agent]);
+      return state('Conditional','Not directly loaded in selected mode; an explicit import can still make it available.',SOURCES[agent]);
+    }
+    if(p.includes('.claude/skills/'))return state('On demand','Project skill; activation depends on scope and invocation.',SOURCES.claudeSkills);
+    if(p.includes('.claude/rules/'))return state('Conditional','Rule scope and settings affect activation; full YAML not evaluated.',SOURCES[agent]);
+  }
+  if(agent==='Cursor rules') {
+    if(b==='AGENTS.md')return state(p==='AGENTS.md'?'Expected':'Conditional','Project instructions in the modeled editor rules surface; version and nested behavior vary.',SOURCES[agent]);
+    if(p.includes('.cursor/rules/'))return state(m.alwaysApply==='true'?'Expected':m.alwaysApply==='false'?'Conditional':'Unknown',m.alwaysApply==='true'?'alwaysApply: true':m.globs?'File patterns: '+m.globs:m.description?'Selected by relevance: '+m.description:'Manual or unmodeled activation.',SOURCES[agent]);
+    if(p.includes('.cursor/skills/'))return state('On demand','Skill available for selection; actual loading is not observed.','https://cursor.com/docs/context/skills');
+  }
+  return no();
+}
+function analyze(files,{cwd='',claudeMode='fallback'}={}) {
+  if(cwd&&!safePath(cwd))throw Error('Invalid working directory');
+  if(!['fallback','both','claude'].includes(claudeMode))throw Error('Invalid Claude mode');
+  const seen=new Set(), artifacts=[];
+  for(const f of files){if(!f||!kind(f.path)||typeof f.text!=='string'||new TextEncoder().encode(f.text).length>MAX_BYTES||seen.has(f.path))continue;seen.add(f.path);artifacts.push({path:f.path,text:f.text,kind:kind(f.path)});if(artifacts.length>=MAX_FILES)break;}
+  artifacts.sort((a,b)=>a.path.localeCompare(b.path));
+  const byPath=new Map(artifacts.map(a=>[a.path,a]));
+  for(const a of artifacts){a.links=Object.fromEntries(AGENTS.map(agent=>[agent,native(a,agent,cwd,artifacts,claudeMode)]));a.imports=imports(a);}
+  const warnings=[];
+  for(const a of artifacts){for(const i of a.imports)if(!i.target||!byPath.has(i.target))warnings.push({path:a.path,message:'Unresolved or outside scanned scope: @'+i.raw});if(a.kind==='Skill'){const m=metadata(a.text);if(!m.name||!m.description)warnings.push({path:a.path,message:'Skill metadata missing name or description (simple scalar check).'});}}
+  // Model only standalone imports from Claude's expected instructions, up to 4 hops.
+  const visit=(a,chain,depth)=>{if(depth>=4)return;for(const i of a.imports){const next=byPath.get(i.target);if(!next)continue;if(chain.includes(next.path)){warnings.push({path:a.path,message:'Import cycle: '+[...chain,next.path].join(' → ')});continue;}if(next.links['Claude Code'].status!=='Expected')next.links['Claude Code']=state('Expected','Imported from '+a.path+' (static @path evidence).',SOURCES['Claude Code']);visit(next,[...chain,next.path],depth+1);}};
+  const roots=artifacts.filter(a=>a.links['Claude Code'].status==='Expected'&&a.kind==='Instructions');
+  for(const a of roots)visit(a,[a.path],0);
+  if(!artifacts.some(a=>a.path==='AGENTS.md'||a.path==='CLAUDE.md'||a.path==='AGENTS.override.md'))warnings.push({path:null,message:'No recognized root instructions found in selected files.'});
+  return {artifacts,warnings:[...new Map(warnings.map(w=>[w.path+'|'+w.message,w])).values()],cwd,claudeMode};
+}
+function audit(model){return {schema:1,scope:model.cwd||'.',claudeMode:model.claudeMode,artifacts:model.artifacts.map(({path,kind,links})=>({path,kind,links:Object.fromEntries(Object.entries(links).map(([k,v])=>[k,{status:v.status,source:v.source}]))})),warnings:model.warnings.map(({path})=>({path})),note:'Static predictions, not session telemetry. No file contents or free-text reasons included.'};}
+
+const DEMO=[
+ {path:'AGENTS.md',text:'# Shared engineering guide\n\n- Run tests before committing.\n- Keep changes small.\n- Read docs/product.md for product decisions.'},
+ {path:'CLAUDE.md',text:'# Claude workspace\n@AGENTS.md\n@docs/architecture.md\n@docs/missing.md\n\nUse plan mode for risky changes.'},
+ {path:'.cursor/rules/quality.mdc',text:'---\nalwaysApply: true\n---\nRun the test suite before opening a PR.'},
+ {path:'.cursor/rules/ui.mdc',text:'---\nalwaysApply: false\nglobs: src/ui/**\n---\nUse accessible labels.'},
+ {path:'.agents/skills/release/SKILL.md',text:'---\nname: release\ndescription: Prepare a release checklist.\n---\nReview the diff, run tests, report risks.'},
+ {path:'.claude/skills/review/SKILL.md',text:'---\nname: review\ndescription: Review a pull request.\n---\nPrioritize correctness and security.'},
+ {path:'docs/architecture.md',text:'# Architecture\n\nA local-first application with a pure context model and a browser UI.'},
+ {path:'docs/product.md',text:'# Product\n\nMake AI project setup understandable for humans.'},
+ {path:'src/ui/AGENTS.md',text:'# UI scope\n\nUse keyboard-accessible controls and test focus behavior.'},
+ {path:'src/ui/AGENTS.override.md',text:'# Temporary UI guidance\n\nPrefer semantic HTML for the prototype.'},
+ {path:'README.md',text:'# Example workspace\n\nSynthetic demo, not a real RONO project.'}
+];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let files=DEMO,project='Studio sample',agent=AGENTS[0],selected='AGENTS.md',model,filter='',category='All',scanNote='Synthetic sample • no files from your device',generation=0;
+const icons={Instructions:'§',Skill:'✦',Rule:'◇',Knowledge:'▤'};
+const badge=s=>`<span class="tag ${s.toLowerCase().replace(' ','-')}"><i></i>${esc(s)}</span>`;
+function render(){
+ model=analyze(files,{cwd:$('scope').value.trim(),claudeMode:$('claude-mode').value});
+ $('project').textContent=project;$('scan-note').textContent=scanNote;
+ $('agents').innerHTML=AGENTS.map(a=>`<button class="agent ${agent===a?'active':''}" data-agent="${esc(a)}" aria-pressed="${agent===a}"><span class="agent-icon">${a==='Codex'?'⌘':a==='Claude Code'?'✳':'◈'}</span><span>${esc(a)}<small>${model.artifacts.filter(f=>f.links[a].status==='Expected').length} expected</small></span></button>`).join('');
+ $('total').textContent=model.artifacts.length;$('expected').textContent=model.artifacts.filter(a=>a.links[agent].status==='Expected').length;$('issues').textContent=model.warnings.length;
+ const visible=model.artifacts.filter(a=>(category==='All'||a.kind===category)&&a.path.toLowerCase().includes(filter.toLowerCase()));
+ if(!visible.some(a=>a.path===selected))selected=visible[0]?.path;
+ $('map-title').textContent=agent;
+ const groups=['Expected','Conditional','On demand','Skipped','Unknown'];
+ $('map').innerHTML=groups.map(s=>{const items=visible.filter(a=>a.links[agent].status===s);return items.length?`<section class="group"><div class="group-head">${badge(s)}<span>${items.length}</span></div><div class="nodes">${items.map(a=>`<button class="node ${selected===a.path?'selected':''}" data-path="${esc(a.path)}" aria-pressed="${selected===a.path}"><span class="glyph">${icons[a.kind]}</span><span><b>${esc(a.path.split('/').at(-1))}</b><small>${esc(a.path)}</small></span></button>`).join('')}</div></section>`:'';}).join('')||'<p class="empty">No matching artifacts.</p>';
+ $('matrix').innerHTML=visible.map(a=>`<tr><td><button class="filelink" data-path="${esc(a.path)}">${esc(a.path)}</button></td>${AGENTS.map(x=>`<td>${badge(a.links[x].status)}</td>`).join('')}</tr>`).join('');
+ $('warnings').innerHTML=model.warnings.map(w=>`<li><strong>${esc(w.path||'Workspace')}</strong><span>${esc(w.message)}</span></li>`).join('')||'<li>No issues in the limited static checks.</li>';
+ const a=model.artifacts.find(x=>x.path===selected);$('inspector').innerHTML=a?`<div class="eyebrow">ARTIFACT / ${esc(a.kind.toUpperCase())}</div><h2>${esc(a.path.split('/').at(-1))}</h2><p class="path">${esc(a.path)}</p><div class="divider"></div><h3>Why ${esc(agent)}?</h3>${badge(a.links[agent].status)}<p class="reason">${esc(a.links[agent].reason)}</p><a href="${esc(a.links[agent].source)}" target="_blank" rel="noopener noreferrer">View rule source ↗</a><div class="divider"></div><h3>Across agents</h3>${AGENTS.map(x=>`<div class="compare"><span>${esc(x)}</span>${badge(a.links[x].status)}</div>`).join('')}<div class="divider"></div><h3>File preview <small>READ ONLY</small></h3><pre>${esc(a.text)}</pre>`:'<p class="empty">Select an artifact.</p>';
+}
+function reset(name,next,note){files=next;project=name;scanNote=note;selected='AGENTS.md';$('scope').value='';$('search').value='';filter='';category='All';$('category').value='All';render();}
+function error(e){$('error').textContent=String(e.message||e);}
+$('agents').addEventListener('click',e=>{const b=e.target.closest('[data-agent]');if(b){agent=b.dataset.agent;render();}});
+for(const id of ['map','matrix'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-path]');if(b){selected=b.dataset.path;render();}});
+$('search').addEventListener('input',e=>{filter=e.target.value;render();});$('category').addEventListener('change',e=>{category=e.target.value;render();});
+$('scope').addEventListener('change',()=>{try{render();error('');}catch(e){$('scope').value=model.cwd;error(e);}});$('claude-mode').addEventListener('change',()=>{try{render();}catch(e){error(e);}});
+$('demo').onclick=()=>{generation++;error('');reset('Studio sample',DEMO,'Synthetic sample • no files from your device');};
+$('folder').onchange=async e=>{const token=++generation;error('');try{const input=[...e.target.files];if(!input.length)return;const next=[];let skipped=0;for(const f of input){const p=f.webkitRelativePath.split('/').slice(1).join('/');if(!kind(p))continue;if(f.size>MAX_BYTES||next.length>=MAX_FILES){skipped++;continue;}next.push({path:p,text:await f.text()});}if(token!==generation)return;reset(input[0].webkitRelativePath.split('/')[0],next,`Browser folder scan • ${skipped} capped • hidden files may be omitted; CLI snapshot recommended`);}catch(e){if(token===generation)error(e);}finally{e.target.value='';}};
+$('snapshot').onchange=async e=>{const token=++generation;error('');try{const f=e.target.files[0];if(!f)return;if(f.size>MAX_BYTES*MAX_FILES+1000000)throw Error('Snapshot too large');const v=JSON.parse(await f.text());if(v.schema!==1||!Array.isArray(v.files)||v.files.length>MAX_FILES||!v.files.every(x=>x&&kind(x.path)&&typeof x.text==='string'&&new TextEncoder().encode(x.text).length<=MAX_BYTES))throw Error('Invalid snapshot');if(token===generation)reset(String(v.project||'Imported project'),v.files,`CLI snapshot • ${Number(v.skipped)||0} skipped • local file contents loaded`);}catch(e){if(token===generation)error(e);}finally{e.target.value='';}};
+$('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(audit(model),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='contextcanvas-audit.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{const matrix=b.dataset.view==='matrix';$('matrix-wrap').hidden=!matrix;$('map-wrap').hidden=matrix;for(const x of document.querySelectorAll('[data-view]'))x.setAttribute('aria-pressed',String(x===b));};
+render();
+</script></body></html>

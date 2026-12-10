@@ -1,0 +1,95 @@
+// Pure, deterministic project-context model. No filesystem or network access.
+export const AGENTS = ['Codex','Claude Code','Cursor rules'];
+export const SOURCES = {
+  Codex:'https://developers.openai.com/codex/guides/agents-md',
+  'Claude Code':'https://code.claude.com/docs/en/memory',
+  'Cursor rules':'https://cursor.com/docs/context/rules',
+  skills:'https://developers.openai.com/codex/skills',
+  claudeSkills:'https://code.claude.com/docs/en/skills'
+};
+export const MAX_BYTES=262144;
+export const MAX_FILES=500;
+export function safePath(path) {
+  return typeof path==='string' && path.length>0 && path.length<1000 && !path.includes('\\') && !path.includes('\0') && !path.startsWith('/') && !path.split('/').some(p=>!p || p==='.' || p==='..');
+}
+export function kind(path) {
+  if (!safePath(path) || path.split('/').some(p=>['.git','node_modules','dist','build','.venv','vendor'].includes(p))) return null;
+  if (/(^|\/)AGENTS(?:\.override)?\.md$/.test(path)) return 'Instructions';
+  if (/(^|\/)CLAUDE(?:\.local)?\.md$/.test(path)) return 'Instructions';
+  if (/(^|\/)\.(agents|claude|cursor)\/skills\/[^/]+\/SKILL\.md$/.test(path)) return 'Skill';
+  if (/(^|\/)\.claude\/rules\/.+\.md$/.test(path) || /(^|\/)\.cursor\/rules\/.+\.mdc$/.test(path)) return 'Rule';
+  if (/^(docs\/.*\.md|README\.md|ARCHITECTURE\.md|PRODUCT\.md|TESTING\.md|CONTRIBUTING\.md)$/.test(path)) return 'Knowledge';
+  return null;
+}
+const parent=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):'';
+const inScope=(dir,cwd)=>!dir || cwd===dir || cwd.startsWith(dir+'/');
+const base=p=>p.split('/').at(-1);
+// Deliberately limited scalar front matter, not a general YAML parser.
+export function metadata(text) {
+  const match=text.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  const fields={}; if(!match)return fields;
+  for(const line of match[1].split(/\r?\n/)) { const m=line.match(/^(name|description|alwaysApply|globs|paths|disable-model-invocation):\s*(.*?)\s*$/); if(m) fields[m[1]]=m[2].replace(/^(['"])(.*)\1$/,'$2'); }
+  return fields;
+}
+function resolveRelative(from,target) {
+  if(target.startsWith('/')||target.startsWith('~')||target.includes('\\')||target.includes(':'))return null;
+  const parts=parent(from).split('/').filter(Boolean);
+  for(const p of target.split('/')) {if(p==='.'||!p)continue;if(p==='..'){if(!parts.length)return null;parts.pop();}else parts.push(p);}
+  const result=parts.join('/');return safePath(result)?result:null;
+}
+export function imports(artifact) {
+  // Treat standalone @path lines as possible imports, including imported Markdown.
+  // Only standalone @path lines; fenced examples and inline code ignored.
+  const found=[];let fenced=false;
+  for(const line of artifact.text.split(/\r?\n/)) {if(/^\s*(```|~~~)/.test(line)){fenced=!fenced;continue;}if(fenced)continue;const m=line.match(/^\s*@([^\s]+)\s*$/);if(m)found.push({raw:m[1],target:resolveRelative(artifact.path,m[1])});}
+  return found;
+}
+const state=(status,reason,source)=>({status,reason,source});
+function native(a,agent,cwd,all,claudeMode) {
+  const p=a.path,b=base(p),m=metadata(a.text),dir=parent(p),claudeDir=dir.endsWith('/.claude')||dir==='.claude'?parent(dir):dir,scope=inScope(dir,cwd);
+  const no=()=>state('On demand','No automatic relationship modeled. The agent may still open this file explicitly.',SOURCES[agent]);
+  if(agent==='Codex') {
+    if(/^AGENTS(?:\.override)?\.md$/.test(b)) {
+      if(!scope)return state('Conditional','Outside the selected working directory ancestry.',SOURCES.Codex);
+      if(!a.text.trim())return state('Skipped','Empty instruction file.',SOURCES.Codex);
+      if(b==='AGENTS.md'&&all.some(x=>x.path===(dir?dir+'/':'')+'AGENTS.override.md'&&x.text.trim()))return state('Skipped','Nonempty AGENTS.override.md takes precedence here.',SOURCES.Codex);
+      return state('Expected','Repository instruction on the selected directory chain; byte budget and external settings not evaluated.',SOURCES.Codex);
+    }
+    if(p.includes('.agents/skills/'))return state(inScope(p.split('.agents/skills/')[0].replace(/\/$/,''),cwd)?'On demand':'Conditional','Skill metadata may be discovered; full instructions load when selected.',SOURCES.skills);
+  }
+  if(agent==='Claude Code') {
+    if(/^CLAUDE(?:\.local)?\.md$/.test(b))return state(inScope(claudeDir,cwd)?'Expected':'Conditional',inScope(claudeDir,cwd)?'Project instruction in selected ancestry; subject to session settings.':'May load when working inside this directory.',SOURCES[agent]);
+    if(b==='AGENTS.md') {
+      const hasClaude=all.some(x=>/^CLAUDE(?:\.local)?\.md$/.test(base(x.path))&&inScope(parent(x.path).endsWith('/.claude')||parent(x.path)==='.claude'?parent(parent(x.path)):parent(x.path),cwd));
+      if(!inScope(claudeDir,cwd))return state('Conditional','Nested guidance may load when working in its directory.',SOURCES[agent]);
+      if(claudeMode==='both'||(claudeMode==='fallback'&&!hasClaude))return state('Expected','Selected Claude instruction mode supports AGENTS.md; plugin/version assumptions apply.',SOURCES[agent]);
+      return state('Conditional','Not directly loaded in selected mode; an explicit import can still make it available.',SOURCES[agent]);
+    }
+    if(p.includes('.claude/skills/'))return state('On demand','Project skill; activation depends on scope and invocation.',SOURCES.claudeSkills);
+    if(p.includes('.claude/rules/'))return state('Conditional','Rule scope and settings affect activation; full YAML not evaluated.',SOURCES[agent]);
+  }
+  if(agent==='Cursor rules') {
+    if(b==='AGENTS.md')return state(p==='AGENTS.md'?'Expected':'Conditional','Project instructions in the modeled editor rules surface; version and nested behavior vary.',SOURCES[agent]);
+    if(p.includes('.cursor/rules/'))return state(m.alwaysApply==='true'?'Expected':m.alwaysApply==='false'?'Conditional':'Unknown',m.alwaysApply==='true'?'alwaysApply: true':m.globs?'File patterns: '+m.globs:m.description?'Selected by relevance: '+m.description:'Manual or unmodeled activation.',SOURCES[agent]);
+    if(p.includes('.cursor/skills/'))return state('On demand','Skill available for selection; actual loading is not observed.','https://cursor.com/docs/context/skills');
+  }
+  return no();
+}
+export function analyze(files,{cwd='',claudeMode='fallback'}={}) {
+  if(cwd&&!safePath(cwd))throw Error('Invalid working directory');
+  if(!['fallback','both','claude'].includes(claudeMode))throw Error('Invalid Claude mode');
+  const seen=new Set(), artifacts=[];
+  for(const f of files){if(!f||!kind(f.path)||typeof f.text!=='string'||new TextEncoder().encode(f.text).length>MAX_BYTES||seen.has(f.path))continue;seen.add(f.path);artifacts.push({path:f.path,text:f.text,kind:kind(f.path)});if(artifacts.length>=MAX_FILES)break;}
+  artifacts.sort((a,b)=>a.path.localeCompare(b.path));
+  const byPath=new Map(artifacts.map(a=>[a.path,a]));
+  for(const a of artifacts){a.links=Object.fromEntries(AGENTS.map(agent=>[agent,native(a,agent,cwd,artifacts,claudeMode)]));a.imports=imports(a);}
+  const warnings=[];
+  for(const a of artifacts){for(const i of a.imports)if(!i.target||!byPath.has(i.target))warnings.push({path:a.path,message:'Unresolved or outside scanned scope: @'+i.raw});if(a.kind==='Skill'){const m=metadata(a.text);if(!m.name||!m.description)warnings.push({path:a.path,message:'Skill metadata missing name or description (simple scalar check).'});}}
+  // Model only standalone imports from Claude's expected instructions, up to 4 hops.
+  const visit=(a,chain,depth)=>{if(depth>=4)return;for(const i of a.imports){const next=byPath.get(i.target);if(!next)continue;if(chain.includes(next.path)){warnings.push({path:a.path,message:'Import cycle: '+[...chain,next.path].join(' → ')});continue;}if(next.links['Claude Code'].status!=='Expected')next.links['Claude Code']=state('Expected','Imported from '+a.path+' (static @path evidence).',SOURCES['Claude Code']);visit(next,[...chain,next.path],depth+1);}};
+  const roots=artifacts.filter(a=>a.links['Claude Code'].status==='Expected'&&a.kind==='Instructions');
+  for(const a of roots)visit(a,[a.path],0);
+  if(!artifacts.some(a=>a.path==='AGENTS.md'||a.path==='CLAUDE.md'||a.path==='AGENTS.override.md'))warnings.push({path:null,message:'No recognized root instructions found in selected files.'});
+  return {artifacts,warnings:[...new Map(warnings.map(w=>[w.path+'|'+w.message,w])).values()],cwd,claudeMode};
+}
+export function audit(model){return {schema:1,scope:model.cwd||'.',claudeMode:model.claudeMode,artifacts:model.artifacts.map(({path,kind,links})=>({path,kind,links:Object.fromEntries(Object.entries(links).map(([k,v])=>[k,{status:v.status,source:v.source}]))})),warnings:model.warnings.map(({path})=>({path})),note:'Static predictions, not session telemetry. No file contents or free-text reasons included.'};}
