@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {analyze,kind,metadata,imports,audit,MAX_BYTES} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
+import {analyze,kind,metadata,imports,audit,MAX_BYTES,setupAdvice} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
 const file=(path,text='guide')=>({path,text});const get=(m,p,a='Codex')=>m.artifacts.find(x=>x.path===p).links[a];
 test('recognized paths and traversal rejection',()=>{assert.equal(kind('docs/intro.md'),'Knowledge');assert.equal(kind('../AGENTS.md'),null);assert.equal(kind('.env'),null);assert.equal(kind('node_modules/x/AGENTS.md'),null);assert.equal(kind('a/.claude/skills/x/SKILL.md'),'Skill');});
 test('Codex directory scope and override',()=>{const m=analyze(DEMO,{cwd:'src/ui'});assert.equal(get(m,'AGENTS.md').status,'Expected');assert.equal(get(m,'src/ui/AGENTS.md').status,'Skipped');assert.equal(get(m,'src/ui/AGENTS.override.md').status,'Expected');assert.equal(get(analyze(DEMO),'src/ui/AGENTS.md').status,'Conditional');});
@@ -42,4 +42,32 @@ test('independent identical instruction groups remain separate and order indepen
  const groups=m=>m.warnings.filter(w=>w.relatedPaths).map(w=>w.relatedPaths).sort((a,b)=>a[0].localeCompare(b[0]));
  assert.deepEqual(groups(analyze(f)),[['AGENTS.md','CLAUDE.md'],['a/AGENTS.md','z/AGENTS.md']].sort((a,b)=>a[0].localeCompare(b[0])));
  assert.deepEqual(groups(analyze(f)),groups(analyze(f.slice().reverse())));
+});
+
+test('doctor offers an optional separate draft only for a new relevant inventory',()=>{
+ const m=analyze([file('README.md')]);const a=setupAdvice(m,'Codex');
+ assert.equal(a.status,'Optional starting point');assert.equal(a.draft.target,'AGENTS.md');assert.equal(a.draft.filename,'contextcanvas-AGENTS.starter.md');assert.match(a.draft.text,/actual build\/test commands/);
+ assert.equal(setupAdvice(analyze([],{claudeMode:'claude'}),'Claude Code').draft.target,'CLAUDE.md');
+ assert.equal(setupAdvice(m,'Claude Code').draft.target,'AGENTS.md');
+ assert.equal(setupAdvice(m,'Cursor rules').draft.target,'AGENTS.md');
+});
+test('doctor respects root instruction precedence and does not suggest redundant Claude files',()=>{
+ const m=analyze([file('AGENTS.md'),file('AGENTS.override.md')]);
+ assert.deepEqual(setupAdvice(m,'Codex').paths,['AGENTS.override.md']);
+ assert.equal(setupAdvice(m,'Codex').draft,null);
+ assert.deepEqual(setupAdvice(analyze([file('AGENTS.md')]),'Claude Code').paths,['AGENTS.md']);
+ assert.equal(setupAdvice(analyze([file('AGENTS.md')]),'Claude Code').draft,null);
+});
+test('doctor recommends review instead of replacing empty, scoped or conditional guidance',()=>{
+ for(const [m,agent] of [
+  [analyze([file('AGENTS.md',' ')]),'Codex'],
+  [analyze([file('AGENTS.md')],{claudeMode:'claude'}),'Claude Code'],
+  [analyze([file('src/AGENTS.md')],{cwd:'src'}),'Codex'],
+  [analyze([file('.cursor/rules/test.mdc','---\nalwaysApply: true\n---\nTest')]),'Cursor rules'],
+  [analyze([file('.claude/CLAUDE.md',' ')]),'Claude Code']
+ ]){const a=setupAdvice(m,agent);assert.equal(a.status,'Review existing setup');assert.equal(a.draft,null);}
+});
+test('doctor is advisory and does not alter model or audit schema',()=>{
+ const m=analyze(DEMO),before=JSON.stringify(m);for(const agent of ['Codex','Claude Code','Cursor rules'])setupAdvice(m,agent);
+ assert.equal(JSON.stringify(m),before);assert.ok(!JSON.stringify(audit(m)).includes('starter'));assert.throws(()=>setupAdvice(m,'Other'));
 });

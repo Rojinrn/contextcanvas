@@ -108,4 +108,21 @@ export function analyze(files,{cwd='',claudeMode='fallback'}={}) {
   if(!artifacts.some(a=>a.path==='AGENTS.md'||a.path==='CLAUDE.md'||a.path==='AGENTS.override.md'))warnings.push({path:null,message:'No recognized root instructions found in selected files.'});
   return {artifacts,references,warnings:[...new Map(warnings.map(w=>[w.path+'|'+w.message,w])).values()],cwd,claudeMode};
 }
+// Advisory only: inventory and modeled states, never a completeness or runtime score.
+export function setupAdvice(model,agent) {
+  if(!AGENTS.includes(agent))throw Error('Unsupported agent');
+  const rootPaths=agent==='Codex'?['AGENTS.md','AGENTS.override.md']:agent==='Claude Code'?['AGENTS.md','.claude/AGENTS.md','CLAUDE.md','CLAUDE.local.md','.claude/CLAUDE.md','.claude/CLAUDE.local.md']:['AGENTS.md'];
+  const candidates=model.artifacts.filter(a=>rootPaths.includes(a.path));
+  const usable=candidates.filter(a=>a.text.trim()&&a.links[agent].status==='Expected');
+  const scoped=model.artifacts.filter(a=>!rootPaths.includes(a.path)&&(
+    agent==='Codex'?a.kind==='Instructions'&&/^AGENTS(?:\.override)?\.md$/.test(base(a.path)):
+    agent==='Claude Code'?a.kind==='Instructions'&&/^(?:AGENTS|CLAUDE(?:\.local)?)\.md$/.test(base(a.path))||a.kind==='Rule'&&/(^|\/)\.claude\/rules\//.test(a.path):
+    a.kind==='Instructions'&&base(a.path)==='AGENTS.md'||a.kind==='Rule'&&/(^|\/)\.cursor\/rules\//.test(a.path)
+  ));
+  const source=SOURCES[agent];
+  if(usable.length)return {status:'Existing guidance',message:'The selected static model predicts at least one nonempty root instruction. Review it before adding another file; more context is not automatically better.',paths:usable.map(a=>a.path),source,draft:null};
+  if(candidates.length||scoped.length)return {status:'Review existing setup',message:'Recognized guidance exists, but no nonempty root candidate is predicted to load. Check its content, selected scope and agent settings before creating or replacing anything. Scoped guidance may already be sufficient.',paths:[...candidates,...scoped].map(a=>a.path),source,draft:null};
+  const target=agent==='Claude Code'&&model.claudeMode==='claude'?'CLAUDE.md':'AGENTS.md';
+  return {status:'Optional starting point',message:'No relevant root or scoped instruction was recognized in this inventory. If repeated project-specific guidance would help, consider a short '+target+' at the project root. Confirm it is not already present outside the scan and reuse existing guidance where appropriate.',paths:[],source,draft:{target,filename:'contextcanvas-'+target.replace(/\.md$/,'.starter.md'),text:'# Project guidance (draft — review before use)\n\n## Build and verification\n- [Add the actual build/test commands you have verified.]\n\n## Project conventions\n- [Add specific conventions or pitfalls not obvious from the code.]\n\n## Boundaries\n- [Add project-specific safety and review requirements; never include secrets.]\n\nRemove unused placeholders; keep only useful instructions.\n'}};
+}
 export function audit(model){return {schema:1,scope:model.cwd||'.',claudeMode:model.claudeMode,artifacts:model.artifacts.map(({path,kind,links})=>({path,kind,links:Object.fromEntries(Object.entries(links).map(([k,v])=>[k,{status:v.status,source:v.source}]))})),warnings:model.warnings.map(({path})=>({path})),note:'Static predictions, not session telemetry. No file contents or free-text reasons included.'};}
