@@ -125,4 +125,28 @@ export function setupAdvice(model,agent) {
   const target=agent==='Claude Code'&&model.claudeMode==='claude'?'CLAUDE.md':'AGENTS.md';
   return {status:'Optional starting point',message:'No relevant root or scoped instruction was recognized in this inventory. If repeated project-specific guidance would help, consider a short '+target+' at the project root. Confirm it is not already present outside the scan and reuse existing guidance where appropriate.',paths:[],source,draft:{target,filename:'contextcanvas-'+target.replace(/\.md$/,'.starter.md'),text:'# Project guidance (draft — review before use)\n\n## Build and verification\n- [Add the actual build/test commands you have verified.]\n\n## Project conventions\n- [Add specific conventions or pitfalls not obvious from the code.]\n\n## Boundaries\n- [Add project-specific safety and review requirements; never include secrets.]\n\nRemove unused placeholders; keep only useful instructions.\n'}};
 }
+// Measure decoded inventory text, not actual prompt tokens or original raw file bytes.
+export const DEFAULT_CODEX_BUDGET=32*1024;
+export function contextBudget(model,agent,limit=DEFAULT_CODEX_BUDGET) {
+  if(!AGENTS.includes(agent))throw Error('Unsupported agent');
+  if(!Number.isSafeInteger(limit)||limit<0)throw Error('Invalid byte budget');
+  const totals={'Expected':0,'Conditional':0,'On demand':0,'Skipped':0,'Unknown':0};
+  const encoder=new TextEncoder();
+  const rows=model.artifacts.map(a=>({path:a.path,kind:a.kind,status:a.links[agent].status,bytes:encoder.encode(a.text).length}));
+  for(const row of rows)totals[row.status]+=row.bytes;
+  const ranked=rows.slice().sort((a,b)=>b.bytes-a.bytes||a.path.localeCompare(b.path));
+  let codex=null;
+  if(agent==='Codex'){
+    const chain=rows.filter(r=>r.status==='Expected'&&r.kind==='Instructions'&&/^AGENTS(?:\.override)?\.md$/.test(base(r.path)))
+      .sort((a,b)=>a.path.split('/').length-b.path.split('/').length||a.path.localeCompare(b.path));
+    let remaining=limit;
+    const entries=chain.map(r=>{
+      const within=Math.min(r.bytes,remaining);remaining-=within;
+      return {...r,within,beyond:r.bytes-within,fit:within===r.bytes?'Fits':within===0?'Beyond limit':'Partially fits'};
+    });
+    const requested=entries.reduce((sum,r)=>sum+r.bytes,0);
+    codex={limit,requested,within:limit-remaining,beyond:requested-(limit-remaining),entries};
+  }
+  return {agent,totals,total:rows.reduce((sum,r)=>sum+r.bytes,0),ranked,codex};
+}
 export function audit(model){return {schema:1,scope:model.cwd||'.',claudeMode:model.claudeMode,artifacts:model.artifacts.map(({path,kind,links})=>({path,kind,links:Object.fromEntries(Object.entries(links).map(([k,v])=>[k,{status:v.status,source:v.source}]))})),warnings:model.warnings.map(({path})=>({path})),note:'Static predictions, not session telemetry. No file contents or free-text reasons included.'};}

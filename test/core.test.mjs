@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {analyze,kind,metadata,imports,audit,MAX_BYTES,setupAdvice} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
+import {analyze,kind,metadata,imports,audit,MAX_BYTES,setupAdvice,contextBudget,DEFAULT_CODEX_BUDGET} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
 const file=(path,text='guide')=>({path,text});const get=(m,p,a='Codex')=>m.artifacts.find(x=>x.path===p).links[a];
 test('recognized paths and traversal rejection',()=>{assert.equal(kind('docs/intro.md'),'Knowledge');assert.equal(kind('../AGENTS.md'),null);assert.equal(kind('.env'),null);assert.equal(kind('node_modules/x/AGENTS.md'),null);assert.equal(kind('a/.claude/skills/x/SKILL.md'),'Skill');});
 test('Codex directory scope and override',()=>{const m=analyze(DEMO,{cwd:'src/ui'});assert.equal(get(m,'AGENTS.md').status,'Expected');assert.equal(get(m,'src/ui/AGENTS.md').status,'Skipped');assert.equal(get(m,'src/ui/AGENTS.override.md').status,'Expected');assert.equal(get(analyze(DEMO),'src/ui/AGENTS.md').status,'Conditional');});
@@ -70,4 +70,31 @@ test('doctor recommends review instead of replacing empty, scoped or conditional
 test('doctor is advisory and does not alter model or audit schema',()=>{
  const m=analyze(DEMO),before=JSON.stringify(m);for(const agent of ['Codex','Claude Code','Cursor rules'])setupAdvice(m,agent);
  assert.equal(JSON.stringify(m),before);assert.ok(!JSON.stringify(audit(m)).includes('starter'));assert.throws(()=>setupAdvice(m,'Other'));
+});
+
+test('budget measures UTF-8 inventory text and groups by selected status',()=>{
+ const m=analyze([file('AGENTS.md','é🙂'),file('docs/a.md','abcd'),file('src/AGENTS.md','x')]);
+ const b=contextBudget(m,'Codex');
+ assert.equal(b.total,11);assert.equal(b.totals.Expected,6);assert.equal(b.totals['On demand'],4);assert.equal(b.totals.Conditional,1);
+ assert.equal(b.ranked[0].path,'AGENTS.md');assert.equal(b.codex.limit,DEFAULT_CODEX_BUDGET);
+});
+test('Codex scenario follows root-to-leaf, override and scope, and shows partial overflow',()=>{
+ const m=analyze([file('src/ui/AGENTS.md','xxx'),file('src/AGENTS.md','ignored'),file('AGENTS.md','12345'),file('src/AGENTS.override.md','6789'),file('other/AGENTS.md','unrelated')],{cwd:'src/ui'});
+ const c=contextBudget(m,'Codex',7).codex;
+ assert.deepEqual(c.entries.map(r=>[r.path,r.within,r.beyond,r.fit]),[['AGENTS.md',5,0,'Fits'],['src/AGENTS.override.md',2,2,'Partially fits'],['src/ui/AGENTS.md',0,3,'Beyond limit']]);
+ assert.equal(c.requested,12);assert.equal(c.within,7);assert.equal(c.beyond,5);
+});
+test('budget handles exact fit, zero, empty inventory and invalid input',()=>{
+ const m=analyze([file('AGENTS.md','123')]);
+ assert.equal(contextBudget(m,'Codex',3).codex.beyond,0);
+ assert.equal(contextBudget(m,'Codex',0).codex.entries[0].fit,'Beyond limit');
+ assert.equal(contextBudget(analyze([]),'Codex',0).codex.requested,0);
+ for(const n of [-1,1.5,NaN,Infinity])assert.throws(()=>contextBudget(m,'Codex',n));
+ assert.throws(()=>contextBudget(m,'Other'));
+});
+test('other agents receive size breakdown, not a fictional limit; model and audit stay unchanged',()=>{
+ const m=analyze([file('CLAUDE.md','@docs/a.md'),file('docs/a.md','é')]);const before=JSON.stringify(m);
+ const c=contextBudget(m,'Claude Code');assert.equal(c.codex,null);assert.equal(c.totals.Expected,12);
+ assert.equal(contextBudget(m,'Cursor rules').codex,null);assert.equal(JSON.stringify(m),before);
+ assert.ok(!JSON.stringify(audit(m)).includes('budget'));
 });
