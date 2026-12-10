@@ -22,3 +22,24 @@ test('reference inventory records directions, source lines and uncertainty witho
  assert.equal(get(m,'docs/unloaded.md','Claude Code').status,'On demand');
  assert.ok(!JSON.stringify(audit(m)).includes('references'));
 });
+
+test('identical nonempty instruction copies form one finding, including BOM and CRLF variants',()=>{
+ const m=analyze([file('AGENTS.md','# Guide\nRun tests.'),file('CLAUDE.md','\uFEFF# Guide\r\nRun tests.'),file('src/AGENTS.md','# Guide\nRun tests.')]);
+ const matches=m.warnings.filter(w=>w.relatedPaths);
+ assert.equal(matches.length,1);
+ assert.deepEqual(matches[0].relatedPaths,['AGENTS.md','CLAUDE.md','src/AGENTS.md']);
+ assert.match(matches[0].message,/does not establish duplicate runtime loading/);
+ assert.equal(get(m,'CLAUDE.md','Claude Code').status,'Expected');
+ assert.ok(!JSON.stringify(audit(m)).includes('Run tests.'));
+ assert.ok(!JSON.stringify(audit(m)).includes('relatedPaths'));
+});
+test('distinct instructions, empty files, wrappers and other artifact kinds are not duplicate findings',()=>{
+ const m=analyze([file('AGENTS.md','# Guide'),file('CLAUDE.md','@AGENTS.md'),file('src/AGENTS.md','# Guide '),file('a/AGENTS.md',' '),file('b/AGENTS.md',' '),file('docs/guide.md','# Guide'),file('.cursor/rules/guide.mdc','# Guide')]);
+ assert.equal(m.warnings.filter(w=>w.relatedPaths).length,0);
+});
+test('independent identical instruction groups remain separate and order independent',()=>{
+ const f=[file('z/AGENTS.md','B'),file('CLAUDE.md','A'),file('AGENTS.md','A'),file('a/AGENTS.md','B')];
+ const groups=m=>m.warnings.filter(w=>w.relatedPaths).map(w=>w.relatedPaths).sort((a,b)=>a[0].localeCompare(b[0]));
+ assert.deepEqual(groups(analyze(f)),[['AGENTS.md','CLAUDE.md'],['a/AGENTS.md','z/AGENTS.md']].sort((a,b)=>a[0].localeCompare(b[0])));
+ assert.deepEqual(groups(analyze(f)),groups(analyze(f.slice().reverse())));
+});

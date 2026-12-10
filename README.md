@@ -41,6 +41,10 @@ These are *predictions*, not runtime telemetry, permission guarantees or evidenc
 
 The artifact inspector shows incoming and outgoing supported standalone `@path` references with source line numbers. Select a found target to navigate between files. “Found” means a target exists in the scanned inventory, not that any agent loaded it. Missing or outside-scope references remain explicitly uncertain. No references or raw target text are added to audit exports.
 
+### Context Health: identical instruction copies
+
+Review findings group nonempty instruction files with the same complete text (ignoring a leading BOM and CRLF line endings). Each group links to its files. Identical copies can be intentional: this is a maintenance review, not a conflict detector or a claim that the agent loads both copies. No token estimate, automatic rewrite, or sync engine is provided. See [research issue #8](https://github.com/Rojinrn/contextcanvas/issues/8).
+
 ## Architecture
 
 ```mermaid
