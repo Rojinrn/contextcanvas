@@ -22,5 +22,10 @@ with sync_playwright() as p:
  page.locator('#folder').set_input_files(str(fixture));expect(page.locator("#scan-note")).to_contain_text("Browser folder scan");assert int(page.locator('#total').inner_text())>=3;page.locator('#demo').click();assert page.locator('#total').inner_text()=='11';assert not errors,errors;assert not [x for x in requests if x.startswith('http')],requests
  duplicate=Path(tmp.name)/'duplicates.json';duplicate.write_text(json.dumps({'schema':1,'project':'Duplicate fixture','files':[{'path':'AGENTS.md','text':'Shared guidance'},{'path':'CLAUDE.md','text':'Shared guidance'}]}))
  page.locator('#snapshot').set_input_files(str(duplicate));expect(page.locator('#warnings')).to_contain_text('Identical instructions');page.locator('#search').fill('AGENTS');page.locator('#warnings [data-context-path="CLAUDE.md"]').click();expect(page.locator('#inspector h2')).to_have_text('CLAUDE.md');assert page.locator('#search').input_value()=='';page.locator('#demo').click()
+ empty=Path(tmp.name)/'empty.json';empty.write_text(json.dumps({'schema':1,'project':'New workspace','files':[]}))
+ page.locator('#snapshot').set_input_files(str(empty));expect(page.locator('#doctor')).to_contain_text('Optional starting point');page.locator('#doctor summary').click()
+ with page.expect_download() as draft_dl:page.locator('#download-starter').click()
+ assert draft_dl.value.suggested_filename=='contextcanvas-AGENTS.starter.md';assert '[Add the actual build/test commands' in Path(draft_dl.value.path()).read_text()
+ page.locator('#demo').click();expect(page.locator('#doctor')).to_contain_text('Existing guidance');assert not page.locator('#download-starter').count()
  page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(Path(tmp.name)/'mobile.png'),full_page=True);assert page.evaluate('document.documentElement.scrollWidth <= innerWidth');b.close()
 print('PASS: CLI hidden files and symlink exclusion; browser demo, agent lens, evidence, matrix, search, scope, snapshot, escaped content, audit download, folder picker, reset, no network requests, mobile width')
