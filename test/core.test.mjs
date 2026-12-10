@@ -14,3 +14,11 @@ test('skill metadata validation',()=>{assert.deepEqual(metadata('---\nname: "rev
 test('deduplicate and cap file size',()=>{const m=analyze([file('AGENTS.md'),file('AGENTS.md','other'),file('README.md','é'.repeat(MAX_BYTES))]);assert.equal(m.artifacts.length,1);});
 test('audit omits contents and arbitrary reasons',()=>{const m=analyze([file('AGENTS.md','TOP_SECRET_EXAMPLE'),file('.cursor/rules/test.mdc','---\nalwaysApply: false\ndescription: TOP_SECRET_EXAMPLE\n---')]);assert.ok(!JSON.stringify(audit(m)).includes('TOP_SECRET_EXAMPLE'));});
 test('no telemetry claims and invalid scope rejected',()=>{assert.throws(()=>analyze(DEMO,{cwd:'../'}));assert.ok(analyze(DEMO).artifacts.every(a=>Object.values(a.links).every(x=>x.status!=='Observed')));});
+
+test('reference inventory records directions, source lines and uncertainty without asserting activation',()=>{
+ const m=analyze([file('CLAUDE.md','# Guide\n@docs/a.md\n@docs/missing.md\n@../external.md\n\x60\x60\x60md\n@docs/ignored.md\n\x60\x60\x60'),file('docs/a.md','@../CLAUDE.md'),file('docs/unloaded.md','@a.md')]);
+ assert.deepEqual(m.references.filter(r=>r.from==='CLAUDE.md').map(({to,line,status})=>({to,line,status})),[{to:'docs/a.md',line:2,status:'Found'},{to:'docs/missing.md',line:3,status:'Not in inventory'},{to:null,line:4,status:'Outside supported scope'}]);
+ assert.equal(m.references.filter(r=>r.to==='docs/a.md'&&r.status==='Found').length,2);
+ assert.equal(get(m,'docs/unloaded.md','Claude Code').status,'On demand');
+ assert.ok(!JSON.stringify(audit(m)).includes('references'));
+});
