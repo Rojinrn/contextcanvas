@@ -75,6 +75,18 @@ function native(a,agent,cwd,all,claudeMode) {
   }
   return no();
 }
+// Compare complete nonempty instruction documents, not semantic similarity.
+export function duplicateInstructions(artifacts) {
+  const groups=new Map();
+  for(const a of artifacts){
+    if(a.kind!=='Instructions')continue;
+    const text=a.text.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
+    if(!text.trim())continue;
+    if(!groups.has(text))groups.set(text,[]);
+    groups.get(text).push(a.path);
+  }
+  return [...groups.values()].filter(paths=>paths.length>1).map(paths=>paths.sort());
+}
 export function analyze(files,{cwd='',claudeMode='fallback'}={}) {
   if(cwd&&!safePath(cwd))throw Error('Invalid working directory');
   if(!['fallback','both','claude'].includes(claudeMode))throw Error('Invalid Claude mode');
@@ -86,6 +98,9 @@ export function analyze(files,{cwd='',claudeMode='fallback'}={}) {
   const references=artifacts.flatMap(a=>a.imports.map(i=>({from:a.path,to:i.target,raw:i.raw,line:i.line,status:i.target&&byPath.has(i.target)?'Found':i.target?'Not in inventory':'Outside supported scope'})));
   const warnings=[];
   for(const a of artifacts){for(const i of a.imports)if(!i.target||!byPath.has(i.target))warnings.push({path:a.path,message:'Unresolved or outside scanned scope: @'+i.raw});if(a.kind==='Skill'){const m=metadata(a.text);if(!m.name||!m.description)warnings.push({path:a.path,message:'Skill metadata missing name or description (simple scalar check).'});}}
+  for(const paths of duplicateInstructions(artifacts)){
+    warnings.push({path:paths[0],relatedPaths:paths,message:'Identical instruction text in '+paths.length+' files. Review whether separate copies are intentional; consider shared guidance if appropriate. This does not establish duplicate runtime loading.'});
+  }
   // Model only standalone imports from Claude's expected instructions, up to 4 hops.
   const visit=(a,chain,depth)=>{if(depth>=4)return;for(const i of a.imports){const next=byPath.get(i.target);if(!next)continue;if(chain.includes(next.path)){warnings.push({path:a.path,message:'Import cycle: '+[...chain,next.path].join(' → ')});continue;}if(next.links['Claude Code'].status!=='Expected')next.links['Claude Code']=state('Expected','Imported from '+a.path+' (static @path evidence).',SOURCES['Claude Code']);visit(next,[...chain,next.path],depth+1);}};
   const roots=artifacts.filter(a=>a.links['Claude Code'].status==='Expected'&&a.kind==='Instructions');
