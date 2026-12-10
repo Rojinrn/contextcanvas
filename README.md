@@ -37,6 +37,10 @@ Import that JSON via **Import snapshot**. The output must be a new file; the sca
 
 These are *predictions*, not runtime telemetry, permission guarantees or evidence that a model obeyed an instruction. In particular, Claude's newer AGENTS.md fallback is configurable and version-dependent. Cursor-style rules are modeled for the editor rules surface, not every current product or CLI that can read them.
 
+### Follow file relationships
+
+The artifact inspector shows incoming and outgoing supported standalone `@path` references with source line numbers. Select a found target to navigate between files. “Found” means a target exists in the scanned inventory, not that any agent loaded it. Missing or outside-scope references remain explicitly uncertain. No references or raw target text are added to audit exports.
+
 ## Architecture
 
 ```mermaid

@@ -40,8 +40,8 @@ function resolveRelative(from,target) {
 export function imports(artifact) {
   // Treat standalone @path lines as possible imports, including imported Markdown.
   // Only standalone @path lines; fenced examples and inline code ignored.
-  const found=[];let fenced=false;
-  for(const line of artifact.text.split(/\r?\n/)) {if(/^\s*(```|~~~)/.test(line)){fenced=!fenced;continue;}if(fenced)continue;const m=line.match(/^\s*@([^\s]+)\s*$/);if(m)found.push({raw:m[1],target:resolveRelative(artifact.path,m[1])});}
+  const found=[];let fenced=false;let lineNumber=0;
+  for(const line of artifact.text.split(/\r?\n/)) {lineNumber++;if(/^\s*(```|~~~)/.test(line)){fenced=!fenced;continue;}if(fenced)continue;const m=line.match(/^\s*@([^\s]+)\s*$/);if(m)found.push({raw:m[1],target:resolveRelative(artifact.path,m[1]),line:lineNumber});}
   return found;
 }
 const state=(status,reason,source)=>({status,reason,source});
@@ -83,6 +83,7 @@ export function analyze(files,{cwd='',claudeMode='fallback'}={}) {
   artifacts.sort((a,b)=>a.path.localeCompare(b.path));
   const byPath=new Map(artifacts.map(a=>[a.path,a]));
   for(const a of artifacts){a.links=Object.fromEntries(AGENTS.map(agent=>[agent,native(a,agent,cwd,artifacts,claudeMode)]));a.imports=imports(a);}
+  const references=artifacts.flatMap(a=>a.imports.map(i=>({from:a.path,to:i.target,raw:i.raw,line:i.line,status:i.target&&byPath.has(i.target)?'Found':i.target?'Not in inventory':'Outside supported scope'})));
   const warnings=[];
   for(const a of artifacts){for(const i of a.imports)if(!i.target||!byPath.has(i.target))warnings.push({path:a.path,message:'Unresolved or outside scanned scope: @'+i.raw});if(a.kind==='Skill'){const m=metadata(a.text);if(!m.name||!m.description)warnings.push({path:a.path,message:'Skill metadata missing name or description (simple scalar check).'});}}
   // Model only standalone imports from Claude's expected instructions, up to 4 hops.
@@ -90,6 +91,6 @@ export function analyze(files,{cwd='',claudeMode='fallback'}={}) {
   const roots=artifacts.filter(a=>a.links['Claude Code'].status==='Expected'&&a.kind==='Instructions');
   for(const a of roots)visit(a,[a.path],0);
   if(!artifacts.some(a=>a.path==='AGENTS.md'||a.path==='CLAUDE.md'||a.path==='AGENTS.override.md'))warnings.push({path:null,message:'No recognized root instructions found in selected files.'});
-  return {artifacts,warnings:[...new Map(warnings.map(w=>[w.path+'|'+w.message,w])).values()],cwd,claudeMode};
+  return {artifacts,references,warnings:[...new Map(warnings.map(w=>[w.path+'|'+w.message,w])).values()],cwd,claudeMode};
 }
 export function audit(model){return {schema:1,scope:model.cwd||'.',claudeMode:model.claudeMode,artifacts:model.artifacts.map(({path,kind,links})=>({path,kind,links:Object.fromEntries(Object.entries(links).map(([k,v])=>[k,{status:v.status,source:v.source}]))})),warnings:model.warnings.map(({path})=>({path})),note:'Static predictions, not session telemetry. No file contents or free-text reasons included.'};}
