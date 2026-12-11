@@ -188,3 +188,19 @@ test('Claude rules: unsupported or ambiguous front matter is Unknown, never unco
  // Nested rule directories stay Conditional whatever their front matter says.
  assert.equal(get(analyze([file('pkg/.claude/rules/r.md','No front matter.')]),'pkg/.claude/rules/r.md','Claude Code').status,'Conditional');
 });
+test('Doctor counts unscoped Claude project rules as existing guidance, but not scoped, unknown or empty ones',()=>{
+ const advice=(files,agent='Claude Code')=>setupAdvice(analyze(files),agent);
+ const rulesOnly=advice([file('.claude/rules/style.md','Use tabs.')]);
+ assert.equal(rulesOnly.status,'Existing guidance');
+ assert.deepEqual(rulesOnly.paths,['.claude/rules/style.md']);
+ assert.equal(rulesOnly.draft,null);
+ assert.match(rulesOnly.message,/root instruction or project rule/);
+ for(const text of ['---\npaths: src/**\n---\nx','---\n"paths": src/**\n---\nx',' ']){
+  const a=advice([file('.claude/rules/r.md',text)]);
+  assert.equal(a.status,'Review existing setup',JSON.stringify(text));
+  assert.equal(a.draft,null);
+ }
+ // Instructions keep the existing message; rules do not affect other agents' advice.
+ assert.doesNotMatch(advice([file('CLAUDE.md','x')]).message,/project rule/);
+ assert.equal(advice([file('.claude/rules/style.md','Use tabs.')],'Codex').status,'Optional starting point');
+});

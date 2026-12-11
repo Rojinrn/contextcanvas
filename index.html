@@ -301,7 +301,9 @@ function setupAdvice(model, agent) {
     : agent === 'Claude Code' ? ['AGENTS.md', '.claude/AGENTS.md', 'CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md', '.claude/CLAUDE.local.md']
       : ['AGENTS.md'];
   const candidates = model.artifacts.filter(a => rootPaths.includes(a.path));
-  const usable = candidates.filter(a => a.text.trim() && a.links[agent].status === 'Expected');
+  // Claude loads unscoped root project rules at launch, so they count as existing guidance too.
+  const projectRules = agent === 'Claude Code' ? model.artifacts.filter(a => a.kind === 'Rule' && a.path.startsWith('.claude/rules/')) : [];
+  const usable = [...candidates, ...projectRules].filter(a => a.text.trim() && a.links[agent].status === 'Expected');
   const scoped = model.artifacts.filter(a => !rootPaths.includes(a.path) && (
     agent === 'Codex' ? a.kind === 'Instructions' && /^AGENTS(?:\.override)?\.md$/.test(base(a.path))
       : agent === 'Claude Code' ? (a.kind === 'Instructions' && /^(?:AGENTS|CLAUDE(?:\.local)?)\.md$/.test(base(a.path))) || (a.kind === 'Rule' && /(^|\/)\.claude\/rules\//.test(a.path))
@@ -312,7 +314,8 @@ function setupAdvice(model, agent) {
   if (usable.length) {
     return {
       status: 'Existing guidance',
-      message: 'The selected static model predicts at least one nonempty root instruction. Review it before adding another file; more context is not automatically better.',
+      message: 'The selected static model predicts at least one nonempty ' + (usable.some(a => a.kind === 'Rule') ? 'root instruction or project rule' : 'root instruction')
+        + '. Review it before adding another file; more context is not automatically better.',
       paths: usable.map(a => a.path),
       source,
       draft: null
