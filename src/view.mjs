@@ -1,4 +1,4 @@
-import {AGENTS} from './core.mjs';
+import {AGENTS, STATUSES, metadata} from './core.mjs';
 
 // Display helpers for the browser UI. Pure functions of the analysis model, without DOM access, so
 // they can be unit-tested in Node. They decide what to show: order, filters, the spectrum window,
@@ -24,7 +24,7 @@ export const FINDING_TITLES = {
   'duplicate-instructions': 'Identical instruction files',
   'no-root-instructions': 'No root instructions'
 };
-export const FILTER_IDS = ['all', 'loaded', 'differ', 'findings'];
+export const FILTER_IDS = ['all', 'loaded', 'on-demand', 'differ', 'findings'];
 
 export const dirName = path => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
 export const fileName = path => path.slice(path.lastIndexOf('/') + 1);
@@ -49,6 +49,30 @@ export function tailEllipsis(text, max) {
   return text.length <= max ? text : '…' + text.slice(text.length - max + 1);
 }
 
+// A skill's directory identifies it; SKILL.md alone is not a useful human label.
+export function artifactTitle(artifact) {
+  return artifact.kind === 'Skill' ? fileName(dirName(artifact.path)) : fileName(artifact.path);
+}
+
+export function skillDescription(artifact) {
+  if (artifact.kind !== 'Skill') return '';
+  const description = metadata(artifact.text).description || '';
+  return description.length > 160 ? description.slice(0, 157) + '…' : description;
+}
+
+// Counts describe the recognized inventory and the selected static model, not an actual session.
+export function projectOverview(model, agent) {
+  const statuses = Object.fromEntries(STATUSES.map(status => [status, 0]));
+  const categories = {Instructions: 0, Skill: 0, Rule: 0, Knowledge: 0};
+  let different = 0;
+  for (const artifact of model.artifacts) {
+    statuses[artifact.links[agent].status]++;
+    categories[artifact.kind]++;
+    if (new Set(AGENTS.map(a => artifact.links[a].status)).size > 1) different++;
+  }
+  return {total: model.artifacts.length, statuses, categories, different, warnings: model.warnings.length};
+}
+
 // Files grouped by directory, project root first, so related files sit next to each other.
 export function displayOrder(artifacts) {
   return artifacts.slice().sort((a, b) => {
@@ -71,6 +95,7 @@ export function flaggedPaths(model) {
 
 export function matchesFilter(artifact, filter, agent, flagged) {
   if (filter === 'loaded') return artifact.links[agent].status === 'Expected';
+  if (filter === 'on-demand') return artifact.links[agent].status === 'On demand';
   if (filter === 'differ') return new Set(AGENTS.map(x => artifact.links[x].status)).size > 1;
   if (filter === 'findings') return flagged.has(artifact.path);
   return true;

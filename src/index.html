@@ -10,7 +10,7 @@
 <style>/*CSS*/</style>
 </head>
 <body>
-<a class="skip-link" href="#spectrum">Skip to the context spectrum</a>
+<a class="skip-link" href="#workspace-nav">Skip to workspace navigation</a>
 
 <header class="bar">
   <h1 class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#mark"/></svg>ContextCanvas</h1>
@@ -42,27 +42,30 @@
 
 <p class="error" id="error" role="alert"></p>
 
+<nav class="workspace-nav" id="workspace-nav" tabindex="-1" aria-label="Workspace view">
+  <button type="button" data-view="overview" aria-pressed="true">Overview</button>
+  <button type="button" data-view="table" aria-pressed="false">File explorer</button>
+  <button type="button" data-view="spectrum" aria-pressed="false">Compare agents · Spectrum</button>
+</nav>
+
 <section class="attention" id="attention" aria-labelledby="attention-title" data-region></section>
 
 <fieldset class="agent-switch" id="agent-switch">
   <legend class="visually-hidden">Agent</legend>
 </fieldset>
 
-<main class="bench" id="bench">
+<section class="clarity sheet" id="clarity" aria-labelledby="clarity-title" data-region></section>
+<main class="bench" id="bench" hidden>
   <div class="instrument sheet">
     <section class="spectrum" id="spectrum" aria-labelledby="spectrum-title" tabindex="-1">
       <div class="section-head">
-        <h2 id="spectrum-title">Context spectrum</h2>
+        <h2 id="spectrum-title" tabindex="-1">Context spectrum</h2>
         <p class="summary" id="summary"></p>
-        <div class="view-switch" role="group" aria-label="View">
-          <button type="button" data-view="spectrum" aria-pressed="true">Spectrum</button>
-          <button type="button" data-view="table" aria-pressed="false">Table</button>
-        </div>
       </div>
 
       <div class="empty-state" id="empty-state" hidden>
         <p class="empty-title">No context files recognized</p>
-        <p>ContextCanvas reads AGENTS.md, CLAUDE.md, Claude and Cursor rules, skills and the docs folder. None were found in this selection, so no agent has anything to load from it.</p>
+        <p>ContextCanvas reads AGENTS.md, CLAUDE.md, Claude and Cursor rules, skills and the docs folder. None were recognized in this selection. Agents may still receive instructions and context from elsewhere.</p>
         <p class="empty-actions"><button class="button" type="button" data-action="demo">Explore the synthetic demo</button></p>
       </div>
 
@@ -71,6 +74,7 @@
           <legend>Show</legend>
           <label><input type="radio" name="filter" value="all" checked><span class="label-text">All files</span> <span class="count"></span></label>
           <label><input type="radio" name="filter" value="loaded"><span class="label-text">Loaded</span> <span class="count"></span></label>
+          <label><input type="radio" name="filter" value="on-demand"><span class="label-text">On demand</span> <span class="count"></span></label>
           <label><input type="radio" name="filter" value="differ"><span class="label-text">Agents differ</span> <span class="count"></span></label>
           <label><input type="radio" name="filter" value="findings"><span class="label-text">Findings</span> <span class="count"></span></label>
         </fieldset>
@@ -144,7 +148,7 @@
   <div class="notes">
     <section class="findings" id="findings" aria-labelledby="findings-title">
       <div class="section-head">
-        <h2 id="findings-title">Findings</h2>
+        <h2 id="findings-title" tabindex="-1">Findings</h2>
         <p class="summary" id="findings-summary"></p>
       </div>
       <ul class="finding-list" id="warnings" data-region></ul>

@@ -5,7 +5,7 @@ import {analyze, contextBudget, STATUSES, WARNING_CODES} from '../src/core.mjs';
 import {DEMO} from '../src/demo.mjs';
 import {
   STATUS_HELP, FINDING_TITLES, limitShare, formatBytes, displayOrder, flaggedPaths, visibleArtifacts, spectrumWindow,
-  directoryRuns, codexChain, importTree, budgetRuler, attentionSummary, phoneGroups, glyph, middleEllipsis
+  directoryRuns, codexChain, importTree, budgetRuler, attentionSummary, phoneGroups, glyph, middleEllipsis, projectOverview, artifactTitle, skillDescription
 } from '../src/view.mjs';
 
 const file = (path, text = 'guide') => ({path, text});
@@ -179,4 +179,25 @@ test('limitShare: a zero limit means nothing fits, never "no limit"', () => {
   assert.deepEqual(limitShare({limit: 32768, requested: 20}), {label: 'Share of the limit', value: 'under 0.1%'});
   assert.deepEqual(limitShare({limit: 1024, requested: 1400}), {label: 'Share of the limit', value: '136.7%'});
   for (const v of [limitShare({limit: 0, requested: 0}), limitShare({limit: 0, requested: 5})]) assert.doesNotMatch(v.label + v.value, /no limit|NaN|Infinity/);
+});
+
+
+test('overview distinguishes automatic files from on-demand skills in a skill-heavy project', () => {
+  const files = Array.from({length: 40}, (_, i) => file('.agents/skills/skill-' + i + '/SKILL.md', '---\nname: skill-' + i + '\ndescription: Synthetic procedure\n---\nGuide'));
+  files.push(...Array.from({length: 61}, (_, i) => file('docs/reference-' + i + '.md')));
+  const m = analyze(files);
+  const o = projectOverview(m, 'Codex');
+  assert.equal(o.total, 101);
+  assert.equal(o.statuses.Expected, 0);
+  assert.equal(o.statuses['On demand'], 40);
+  assert.equal(o.statuses['Not auto-loaded'], 61);
+  assert.equal(o.different, 40);
+  assert.deepEqual(o.categories, {Instructions: 0, Skill: 40, Rule: 0, Knowledge: 61});
+  assert.equal(Object.values(o.statuses).reduce((a,b) => a+b, 0), o.total);
+  assert.equal(o.warnings, m.warnings.length);
+  assert.equal(projectOverview(m, 'Claude Code').statuses['On demand'], 0);
+  const skill = m.artifacts.find(a => a.path === '.agents/skills/skill-0/SKILL.md');
+  assert.equal(artifactTitle(skill), 'skill-0');
+  assert.equal(skillDescription(skill), 'Synthetic procedure');
+  assert.equal(visibleArtifacts(m.artifacts, {agent: 'Codex', filter: 'on-demand', flagged: flaggedPaths(m)}).length, 40);
 });

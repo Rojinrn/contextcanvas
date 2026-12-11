@@ -75,6 +75,9 @@ def open_app(page):
         page.set_content(Path('index.html').read_text())  # Fallback; does not verify file:// navigation.
     else:
         page.goto((root / 'index.html').as_uri())
+    expect(page.locator('#clarity')).to_be_visible()
+    expect(page.locator('#bench')).to_be_hidden()
+    page.locator('[data-view="spectrum"]').click()
     page.wait_for_selector('#options .option')
     assert total(page).inner_text() == '11'
     # First use: the demo opens in src/ui on the file Codex skips, with the findings summary above the spectrum.

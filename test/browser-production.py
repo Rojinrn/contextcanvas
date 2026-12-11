@@ -31,7 +31,7 @@ def median(values):
     return round(statistics.median(values), 2)
 
 
-def page_for(browser, **options):
+def page_for(browser, overview=False, **options):
     page = browser.new_page(accept_downloads=True, **options)
     page.errors, page.requests, page.dialogs = [], [], []
     page.on('pageerror', lambda e: page.errors.append(str(e)))
@@ -39,7 +39,10 @@ def page_for(browser, **options):
     page.on('request', lambda r: page.requests.append(r.url))
     page.on('dialog', lambda d: (page.dialogs.append(d.message), d.dismiss()))
     page.goto((root / 'index.html').as_uri())
-    page.wait_for_selector('#inspector-name')
+    expect(page.locator('#clarity')).to_be_visible()
+    if not overview:
+        page.locator('[data-view="spectrum"]').click()
+        page.wait_for_selector('#inspector-name')
     page.start_url = page.url
     return page
 
@@ -494,9 +497,48 @@ def scenario_bytes(browser):
     clean_exit(page)
 
 
+def scenario_clarity(browser):
+    """Regression from owner feedback: a skill-heavy inventory needs names and explanations first."""
+    page = page_for(browser, overview=True, viewport={'width': 1440, 'height': 900})
+    files = [{'path': f'.agents/skills/skill-{i:02}/SKILL.md', 'text': f'---\nname: skill-{i:02}\ndescription: Synthetic procedure {i}\n---\nGuide'} for i in range(40)]
+    files += [{'path': f'docs/reference-{i:02}.md', 'text': 'Synthetic reference'} for i in range(61)]
+    page.locator('#snapshot').set_input_files({'name': 'clarity.json', 'mimeType': 'application/json', 'buffer': json.dumps({'schema': 1, 'project': 'Synthetic skill-heavy project', 'files': files}).encode()})
+    expect(page.locator('#clarity')).to_contain_text('101 recognized files')
+    expect(page.locator('#clarity')).to_contain_text('That does not mean the agent has no context.')
+    expect(page.locator('#clarity [data-filter="on-demand"] .stat-value')).to_have_text('40')
+    expect(page.locator('#clarity [data-kind="Skill"] b')).to_have_text('40')
+    expect(page.locator('#bench')).to_be_hidden()
+    page.locator('#clarity [data-kind="Skill"]').click()
+    expect(page.locator('#matrix tr')).to_have_count(40)
+    expect(page.locator('#matrix .explorer-name').first).to_have_text('skill-00')
+    expect(page.locator('#matrix .explorer-description').first).to_have_text('Synthetic procedure 0')
+    page.locator('#matrix [data-path=".agents/skills/skill-00/SKILL.md"]').click()
+    expect(page.locator('#inspector-name')).to_have_text('skill-00')
+    page.locator('[data-view="overview"]').click()
+    page.locator('#agent-switch input[value="Claude Code"]').check()
+    expect(page.locator('#clarity [data-filter="on-demand"] .stat-value')).to_have_text('0')
+    page.locator('#agent-switch input[value="Codex"]').check()
+    page.locator('#clarity [data-filter="on-demand"]').click()
+    expect(page.locator('#matrix tr')).to_have_count(40)
+    page.locator('[data-view="spectrum"]').click()
+    expect(page.locator('#options .option').first).to_be_visible()
+    page.locator('[data-view="overview"]').click()
+    page.set_viewport_size({'width': 390, 'height': 844})
+    expect(page.locator('#clarity')).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.locator('#clarity [data-kind="Skill"]').click()
+    page.locator('#list .row[data-path=".agents/skills/skill-00/SKILL.md"]').click()
+    expect(page.locator('#inspector-name')).to_have_text('skill-00')
+    expect(page.locator('#list .row[data-path=".agents/skills/skill-00/SKILL.md"] .phone-status')).to_have_text('On demand')
+    assert page.evaluate('document.activeElement.id') == 'inspector-name'
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    clean_exit(page)
+
+
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox'])
+        scenario_clarity(browser)
         scenario_scale(browser)
         scenario_folder_import(browser)
         scenario_claude_modes(browser)
@@ -510,7 +552,7 @@ def main():
         browser.close()
     if os.environ.get('CONTEXTCANVAS_PERF_OUT'):
         Path(os.environ['CONTEXTCANVAS_PERF_OUT']).write_text(json.dumps(results, indent=2))
-    print('PASS: 11/100/500-file spectrum, timings, keyboard paging, search, filters, deep scope, budget, overflow 320-1440, folder import, Claude modes, phone at 500, empty and zero limit, starter drafts, audit privacy, hostile names and content, fallback fonts, dark mode, reduced motion, contrast, folder and CLI byte consistency, untrusted snapshot sizes; no errors, dialogs, network requests or URL changes')
+    print('PASS: clarity-first 101-file regression, 11/100/500-file spectrum, timings, keyboard paging, search, filters, deep scope, budget, overflow 320-1440, folder import, Claude modes, phone at 500, empty and zero limit, starter drafts, audit privacy, hostile names and content, fallback fonts, dark mode, reduced motion, contrast, folder and CLI byte consistency, untrusted snapshot sizes; no errors, dialogs, network requests or URL changes')
 
 
 if __name__ == '__main__':

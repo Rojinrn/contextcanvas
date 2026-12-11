@@ -1,6 +1,6 @@
 import {AGENTS, STATUSES, analyze, audit, kind, decodeUtf8, rawSizeFits, utf8Length, MAX_BYTES, MAX_FILES, setupAdvice, contextBudget, DEFAULT_CODEX_BUDGET} from './core.mjs';
 import {DEMO} from './demo.mjs';
-import {STATUS_HELP, SHORT_AGENT, FINDING_TITLES, FILTER_IDS, dirName, fileName, formatBytes, exactBytes, middleEllipsis, tailEllipsis, displayOrder, flaggedPaths, matchesFilter, visibleArtifacts, spectrumWindow, directoryRuns, codexChain, importTree, budgetRuler, limitShare, attentionSummary, phoneGroups, glyph, glyphIcon, flagIcon} from './view.mjs';
+import {STATUS_HELP, SHORT_AGENT, FINDING_TITLES, FILTER_IDS, dirName, fileName, formatBytes, exactBytes, middleEllipsis, tailEllipsis, displayOrder, flaggedPaths, matchesFilter, visibleArtifacts, spectrumWindow, directoryRuns, codexChain, importTree, budgetRuler, limitShare, attentionSummary, phoneGroups, glyph, glyphIcon, flagIcon, artifactTitle, skillDescription, projectOverview} from './view.mjs';
 
 // Browser UI, B.2 "Context Instrument". Predictions come from core.mjs and display decisions from
 // view.mjs; this module draws them and handles input. Every value derived from user files goes
@@ -45,7 +45,7 @@ const ui = {
   query: '',
   category: 'All',
   limit: DEFAULT_CODEX_BUDGET,
-  view: 'spectrum',        // or 'table'
+  view: 'overview',        // overview, table (explorer), or spectrum
   windowStart: 0,
   previousAgent: null,     // set for one render after an agent switch, to mark changed files
   glide: false,            // animate the probe for one render (pointer moves only)
@@ -138,6 +138,7 @@ function render() {
     visible = visibleArtifacts(ordered, {filter: ui.filter, agent: ui.agent, query: ui.query, category: ui.category, flagged});
     if (!visible.some(a => a.path === ui.selected)) ui.selected = visible[0]?.path ?? null;
     renderControls();
+    renderClarity();
     renderAttention();
     renderInspector();
     renderFiles();
@@ -196,6 +197,63 @@ function renderControls() {
   $('budget-controls').hidden = !budget.codex;
 }
 
+// Overview first: explain the recognized inventory in ordinary language before showing a matrix.
+function renderClarity() {
+  const o = projectOverview(model, ui.agent);
+  const c = o.statuses;
+  const stats = [
+    ['loaded', 'Expected to load automatically', c.Expected, 'Project files selected by the modeled rules.'],
+    ['on-demand', 'Available on demand', c['On demand'], 'Skills this agent is predicted to be able to activate when relevant.'],
+    ['differ', 'Different across agents', o.different, 'Files with different predicted statuses in the three models.']
+  ];
+  const categories = [
+    ['Instructions', 'Instructions', 'Project guidance, conventions and boundaries.'],
+    ['Skill', 'Skills', 'Reusable procedures and specialized workflows.'],
+    ['Rule', 'Rules', 'Guidance associated with settings or file paths.'],
+    ['Knowledge', 'Documentation', 'Project reference material the agent may read.']
+  ];
+  const available = c['On demand'];
+  const explanation = c.Expected === 0
+    ? 'No recognized file is predicted to load automatically in this scope. That does not mean the agent has no context.'
+      + (available ? ' ' + plural(available, 'skill') + ' may be activated on demand.' : '')
+    : plural(c.Expected, 'file') + ' predicted to load automatically in this scope.'
+      + (available ? ' Another ' + plural(available, 'skill') + ' may be activated on demand.' : '');
+  const review = summary.findings.slice(0, 3).map(f => {
+    const path = f.items.find(w => w.path)?.path;
+    return '<li><strong>' + esc(f.title) + '</strong> '
+      + (path ? contextLink(path, artifactTitle(artifactByPath.get(path))) : '<span>Workspace-level finding</span>') + '</li>';
+  }).join('');
+  $('clarity').innerHTML = '<header class="clarity-head"><p class="clarity-kicker">Project overview</p>'
+    + '<h2 id="clarity-title" tabindex="-1">Understand your agent’s context</h2>'
+    + '<p><strong>' + esc(ui.agent) + '</strong> · <span class="mono">' + esc(scopeLabel(model.cwd)) + '</span> · '
+    + esc(plural(o.total, 'recognized file')) + '</p><p class="clarity-explanation">' + esc(explanation) + '</p></header>'
+    + '<div class="clarity-stats">' + stats.map(([filter, title, count, help]) =>
+      '<button class="clarity-stat" type="button" data-action="overview-filter" data-filter="' + filter + '"><span class="stat-value">' + count
+      + '</span><strong>' + esc(title) + '</strong><span class="clarity-help">' + esc(help) + '</span></button>').join('') + '</div>'
+    + '<div class="clarity-detail"><section aria-labelledby="inventory-title"><h3 id="inventory-title">Explore the files</h3>'
+    + '<p class="clarity-help">Choose a category to see names, paths and agent predictions.</p><div class="category-list">'
+    + categories.map(([kind, title, help]) => '<button class="category-row" type="button" data-action="overview-category" data-kind="' + kind
+      + '"><span><strong>' + title + '</strong><span class="clarity-help">' + help + '</span></span><b>' + o.categories[kind] + '</b><span aria-hidden="true">›</span></button>').join('')
+    + '</div></section><section aria-labelledby="review-title"><h3 id="review-title">What needs review?</h3>'
+    + '<p><strong>' + esc(plural(o.warnings, 'static finding')) + '</strong> · ' + c.Skipped + ' skipped · ' + c.Unknown + ' unknown</p>'
+    + (review ? '<ul class="clarity-findings">' + review + '</ul>' : '<p class="clarity-help">No warnings from the implemented checks. This is not a guarantee of correct setup.</p>')
+    + '<p class="clarity-help">' + c.Conditional + ' conditional · ' + c['Not auto-loaded'] + ' not automatically loaded. A file can still be read explicitly.</p>'
+    + '<button class="button" type="button" data-action="overview-review">Review findings and setup advice</button></section></div>'
+    + '<footer class="clarity-foot"><p>These are static predictions from recognized files, not a record of what an agent actually read. Global settings and other context may not be included.</p>'
+    + '<button class="linkish" type="button" data-action="overview-spectrum">Explore the advanced Spectrum</button></footer>';
+}
+
+function exploreOverview(filter = 'all', category = 'All') {
+  clearFilters();
+  ui.filter = filter;
+  ui.category = category;
+  $('category').value = category;
+  ui.view = 'table';
+  render();
+  $('spectrum-title').focus({preventScroll: true});
+  $('spectrum').scrollIntoView({block: 'start'});
+}
+
 // Findings summary near the top: analyzer findings first, then status notes, which are not errors.
 function renderAttention() {
   const links = paths => paths.slice(0, 3).map(p => contextLink(p)).join('') + (paths.length > 3 ? `<span class="more">and ${paths.length - 3} more</span>` : '');
@@ -224,11 +282,25 @@ function parkInspector() {
 }
 
 function renderFiles() {
+  const home = ui.view === 'overview';
+  $('clarity').hidden = !home;
+  $('bench').hidden = home;
+  $('attention').hidden = home;
+  $('bench').dataset.view = ui.view;
+  for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === ui.view));
+  $('spectrum-title').textContent = ui.view === 'table' ? 'File explorer' : 'Context spectrum';
+  if (home) {
+    parkInspector();
+    $('agent-switch').classList.add('shown');
+    return;
+  }
   const empty = !model.artifacts.length;
   const nothing = empty || !visible.length;
   const table = ui.view === 'table';
   $('empty-state').hidden = !empty;
-  for (const id of ['filter-bar', 'legend', 'key-note']) $(id).hidden = empty;
+  $('filter-bar').hidden = empty;
+  $('legend').hidden = empty || table;
+  $('key-note').hidden = empty || table;
   $('no-match').hidden = empty || visible.length > 0;
   $('plot').hidden = nothing || table;
   $('hint').hidden = nothing || table;
@@ -353,7 +425,7 @@ function drawSpectrum() {
   // Vertical file names under the rows.
   let longest = 0;
   $('labels').innerHTML = shown.map((a, j) => {
-    const name = middleEllipsis(fileName(a.path), 24);
+    const name = middleEllipsis(artifactTitle(a), 24);
     longest = Math.max(longest, name.length);
     return `<span class="label${a.path === ui.selected ? ' current' : ''}" style="left:${j * pitch + pitch / 2 - 7}px">${esc(name)}</span>`;
   }).join('');
@@ -398,8 +470,8 @@ function drawOverview() {
 function renderTable() {
   $('matrix').innerHTML = visible.map(a => {
     const current = a.path === ui.selected;
-    return `<tr${current ? ' class="current"' : ''}><th scope="row"><button class="filelink" type="button" data-path="${esc(a.path)}"${current ? ' aria-current="true"' : ''}>${esc(a.path)}</button></th>`
-      + AGENTS.map(agent => `<td>${glyphIcon(a.links[agent].status)}${esc(a.links[agent].status)}</td>`).join('')
+    return `<tr${current ? ' class="current"' : ''}><th scope="row"><button class="filelink" type="button" data-path="${esc(a.path)}"${current ? ' aria-current="true"' : ''}><span class="explorer-name">${esc(artifactTitle(a))}</span></button><span class="explorer-path">${esc(a.path)}</span>${skillDescription(a) ? '<span class="explorer-description">' + esc(skillDescription(a)) + '</span>' : ''}</th>`
+      + AGENTS.map(agent => `<td class="${agent === ui.agent ? 'selected-agent' : ''}">${glyphIcon(a.links[agent].status)}${esc(a.links[agent].status)}</td>`).join('')
       + '</tr>';
   }).join('');
 }
@@ -425,12 +497,12 @@ function renderList() {
     for (const a of group.rows) {
       const lanes = AGENTS.map((agent, i) => (i === selectedRow ? `<rect class="g-row selected" x="${i * 40}" y="0" width="40" height="34"/>` : '')
         + glyph(a.links[agent].status, i * 40 + 20, 4, 26, 7)).join('');
-      const label = group.key ? a.path.slice(group.key.length + 1) : a.path;
+      const label = a.kind === 'Skill' ? artifactTitle(a) : group.key ? a.path.slice(group.key.length + 1) : a.path;
       const finding = flagged.has(a.path);
       html += `<button class="row" type="button" data-path="${esc(a.path)}" aria-expanded="${a.path === ui.selected}"`
         + ` aria-label="${esc(a.path)}. ${esc(AGENTS.map(agent => agent + ': ' + a.links[agent].status).join('. '))}${finding ? '. Named by a finding' : ''}">`
         + `<span><span class="n">${esc(label)}</span><span class="b">${esc(formatBytes(sizes.get(a.path) || 0))}${finding ? ' <span class="flag">Finding</span>' : ''}</span></span>`
-        + `<svg viewBox="0 0 120 34" aria-hidden="true">${lanes}</svg></button>`;
+        + (ui.view === 'table' ? `<span class="phone-status">${esc(a.links[ui.agent].status)}</span>` : `<svg viewBox="0 0 120 34" aria-hidden="true">${lanes}</svg>`) + '</button>';
       if (a.path === ui.selected) html += '<div class="readout-slot"></div>';
     }
     if (group.sliced) html += `<button class="button show-all" type="button" data-action="show-group" data-group="${esc(group.key)}">Show all ${group.items.length} files in ${esc(name)}</button>`;
@@ -507,7 +579,7 @@ function renderInspector() {
     + (items.length > 20 ? `<li class="fine">Showing 20 of ${items.length}</li>` : '');
 
   box.innerHTML = `<p class="path">${esc(dir ? dir + '/' : 'project root')}</p>`
-    + `<h2 class="name" id="inspector-name" tabindex="-1">${esc(fileName(a.path))}</h2>`
+    + `<h2 class="name" id="inspector-name" tabindex="-1">${esc(artifactTitle(a))}</h2>`
     + `<p class="facts"><span>${esc(a.kind)}</span>${sizeFacts(a)}`
     + (position >= 0 ? `<span>File <b>${position + 1}</b> of <b>${visible.length}</b> shown</span>` : '') + '</p>'
     + alerts
@@ -685,6 +757,7 @@ function clearFilters() {
 // File links in panels: show the file, clearing filters only if they hide it, then move focus to the readout.
 function follow(path) {
   if (!artifactByPath.has(path)) return;
+  if (ui.view === 'overview') ui.view = 'table';
   if (!visible.some(a => a.path === path)) clearFilters();
   ui.selected = path;
   ui.centre = true;
@@ -747,7 +820,27 @@ document.addEventListener('click', event => {
   const {action, view, contextPath, path, group} = target.dataset;
   if (view) {
     ui.view = view;
-    renderFiles();
+    render();
+    return;
+  }
+  if (action === 'overview-filter') {
+    exploreOverview(target.dataset.filter);
+    return;
+  }
+  if (action === 'overview-category') {
+    exploreOverview('all', target.dataset.kind);
+    return;
+  }
+  if (action === 'overview-review') {
+    exploreOverview();
+    $('findings-title').focus({preventScroll: true});
+    $('findings').scrollIntoView({block: 'start'});
+    return;
+  }
+  if (action === 'overview-spectrum') {
+    ui.view = 'spectrum';
+    render();
+    $('workspace-nav').querySelector('[data-view="spectrum"]').focus();
     return;
   }
   if (action === 'demo') {
