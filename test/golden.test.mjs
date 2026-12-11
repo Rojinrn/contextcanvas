@@ -99,7 +99,7 @@ function record(files, options) {
   for (const a of model.artifacts) {
     for (const agent of AGENTS) {
       const link = a.links[agent];
-      lines.push(`link ${a.path} [${a.kind}] ${agent}: ${link.status} | ${link.reason} | ${link.source}`);
+      lines.push(`link ${a.path} [${a.kind}] ${agent}: ${link.status} | ${link.reason} | ${link.source}${link.importedFrom ? ' | importedFrom=' + link.importedFrom : ''}`);
     }
     for (const i of a.imports) lines.push(`import ${a.path}:${i.line} @${i.raw} -> ${i.target}`);
   }

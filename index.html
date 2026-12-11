@@ -299,7 +299,11 @@ function analyze(files, {cwd = '', claudeMode = 'fallback'} = {}) {
         continue;
       }
       if (next.links['Claude Code'].status !== 'Expected') {
-        next.links['Claude Code'] = state('Expected', 'Imported from ' + a.path + ' (static @path evidence).', SOURCES['Claude Code']);
+        // importedFrom lets the UI show the import relationship without parsing the reason text.
+        next.links['Claude Code'] = {
+          ...state('Expected', 'Imported from ' + a.path + ' (static @path evidence).', SOURCES['Claude Code']),
+          importedFrom: a.path
+        };
       }
       visit(next, [...chain, next.path], depth + 1);
     }

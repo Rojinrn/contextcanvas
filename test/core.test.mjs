@@ -287,3 +287,12 @@ test('audit schema 2 exports status, source, code and path only',()=>{
  for(const secret of ['SECRET','@','Import cycle','Unresolved','Identical','reason','relatedPaths','message'])assert.ok(!json.includes(secret),secret);
  assert.ok(json.includes('Not auto-loaded'));
 });
+test('import-derived Claude predictions name the importing file; native ones do not',()=>{
+ const m=analyze(DEMO);
+ assert.equal(get(m,'docs/architecture.md','Claude Code').importedFrom,'CLAUDE.md');
+ assert.equal(get(m,'AGENTS.md','Claude Code').importedFrom,'CLAUDE.md');
+ assert.equal(get(m,'CLAUDE.md','Claude Code').importedFrom,undefined);
+ assert.equal(get(analyze(DEMO,{claudeMode:'both'}),'AGENTS.md','Claude Code').importedFrom,undefined);
+ for(const a of m.artifacts)for(const agent of ['Codex','Cursor rules'])assert.equal(a.links[agent].importedFrom,undefined);
+ assert.ok(!JSON.stringify(audit(m)).includes('importedFrom'));
+});
