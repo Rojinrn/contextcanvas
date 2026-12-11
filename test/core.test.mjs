@@ -155,3 +155,36 @@ test('budget and Doctor stay consistent when an empty override shadows AGENTS.md
  assert.equal(get(m,'AGENTS.md','Claude Code').status,'Expected');
  assert.equal(get(m,'AGENTS.md','Cursor rules').status,'Expected');
 });
+
+// Claude project rules: Expected only when the limited parser can establish that the rule is not path-scoped.
+// Source: https://code.claude.com/docs/en/memory (reviewed 2026-12-11): rules without paths load at launch.
+test('Claude rules: unscoped only when front matter is absent or reliably has no paths key',()=>{
+ const status=text=>get(analyze([file('.claude/rules/r.md',text)]),'.claude/rules/r.md','Claude Code').status;
+ for(const text of [
+  'No front matter.',
+  '---\ndescription: Style rules\n---\nUse tabs.',
+  '---\ndescription: >\n  Applies to all paths in the repo\n---\nx',
+  '﻿---\r\ndescription: CRLF and BOM\r\n---\r\nx'
+ ])assert.equal(status(text),'Expected',JSON.stringify(text));
+ for(const text of [
+  '---\npaths:\n  - "src/api/**"\n---\nx',
+  '---\npaths: src/**\n---\nx',
+  '---\r\npaths: src/**\r\n---\r\nx',
+  '﻿---\npaths: src/**\n---\nx'
+ ])assert.equal(status(text),'Conditional',JSON.stringify(text));
+});
+test('Claude rules: unsupported or ambiguous front matter is Unknown, never unconditional',()=>{
+ const link=text=>get(analyze([file('.claude/rules/r.md',text)]),'.claude/rules/r.md','Claude Code');
+ for(const text of [
+  '---\n"paths": ["src/**"]\n---\nx',
+  "---\n'paths': src/**\n---\nx",
+  '---\n{paths: [src/**]}\n---\nx',
+  '---\n  paths: src/**\n---\nx',
+  '---\nbase: &b\n  paths: [src/**]\n<<: *b\n---\nx',
+  '---\npaths: src/**\n--- \nx',
+  '---\ndescription: never closed\nx',
+  '--- \npaths: src/**\n---\nx'
+ ]){const l=link(text);assert.equal(l.status,'Unknown',JSON.stringify(text));assert.match(l.reason,/could not determine/);}
+ // Nested rule directories stay Conditional whatever their front matter says.
+ assert.equal(get(analyze([file('pkg/.claude/rules/r.md','No front matter.')]),'pkg/.claude/rules/r.md','Claude Code').status,'Conditional');
+});

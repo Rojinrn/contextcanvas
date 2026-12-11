@@ -97,6 +97,21 @@ function imports(artifact) {
 
 const state = (status, reason, source) => ({status, reason, source});
 
+// Is a Claude rule path-scoped? Only a plain, unquoted top-level `paths:` key is trusted.
+// Anything that could hide a paths key from this limited parser (quoted or indented keys,
+// flow mappings, merge keys, malformed or unclosed delimiters) is 'unknown', never unscoped.
+function claudeRuleScope(text) {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  if (lines[0].trimEnd() !== '---') return 'unscoped';
+  if (lines[0] !== '---') return 'unknown';
+  const end = lines.findIndex((line, i) => i > 0 && line.trimEnd() === '---');
+  if (end < 0 || lines[end] !== '---') return 'unknown';
+  const block = lines.slice(1, end);
+  if (block.some(line => /^paths\s*:/.test(line))) return 'scoped';
+  if (block.some(line => /(^|[\s{,'"])['"]?paths['"]?\s*:/.test(line) || /^\s*<<\s*:/.test(line))) return 'unknown';
+  return 'unscoped';
+}
+
 // Static activation prediction for one artifact and one agent.
 function native(a, agent, cwd, all, claudeMode) {
   const p = a.path;
@@ -152,15 +167,16 @@ function native(a, agent, cwd, all, claudeMode) {
     }
     if (p.includes('.claude/skills/')) return state('On demand', 'Project skill; activation depends on scope and invocation.', SOURCES.claudeSkills);
     if (p.includes('.claude/rules/')) {
-      // Project rules without paths frontmatter load at launch; path-scoped rules load when matching files are read.
-      if (p.startsWith('.claude/rules/') && !('paths' in m)) {
-        return state('Expected', 'Project rule without paths frontmatter; documented to load at launch. Settings and version not evaluated.', SOURCES[agent]);
+      // Project rules without paths front matter load at launch; path-scoped rules load when matching files are read.
+      if (!p.startsWith('.claude/rules/')) return state('Conditional', 'Nested .claude/rules discovery is not modeled.', SOURCES[agent]);
+      const ruleScope = claudeRuleScope(a.text);
+      if (ruleScope === 'unscoped') {
+        return state('Expected', 'Project rule without paths front matter; documented to load at launch. Settings and version not evaluated.', SOURCES[agent]);
       }
-      return state(
-        'Conditional',
-        p.startsWith('.claude/rules/') ? 'Path-scoped rule; loads when matching files are read. Glob patterns are not evaluated.' : 'Nested .claude/rules discovery is not modeled.',
-        SOURCES[agent]
-      );
+      if (ruleScope === 'scoped') {
+        return state('Conditional', 'Path-scoped rule; loads when matching files are read. Glob patterns are not evaluated.', SOURCES[agent]);
+      }
+      return state('Unknown', 'The limited front matter parser could not determine whether this rule is path-scoped. Check its paths key; full YAML is not evaluated.', SOURCES[agent]);
     }
   }
 
