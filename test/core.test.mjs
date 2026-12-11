@@ -204,3 +204,20 @@ test('Doctor counts unscoped Claude project rules as existing guidance, but not 
  assert.doesNotMatch(advice([file('CLAUDE.md','x')]).message,/project rule/);
  assert.equal(advice([file('.claude/rules/style.md','Use tabs.')],'Codex').status,'Optional starting point');
 });
+test('Claude rules: explicit, escaped and non-mapping YAML keys are Unknown; ordinary metadata stays unscoped',()=>{
+ const status=text=>get(analyze([file('.claude/rules/r.md',text)]),'.claude/rules/r.md','Claude Code').status;
+ for(const text of [
+  '---\n? paths\n: ["src/**"]\n---\nx',
+  '---\n? "paths"\n: src/**\n---\nx',
+  '---\n"pa\\x74hs": src/**\n---\nx',
+  '---\n"p\\u0061ths": src/**\n---\nx',
+  '---\n- paths\n---\nx',
+  '---\n  name: a\n  ? paths\n  : x\n---\nx',
+  '---\n  "p\\u0061ths": x\n---\nx'
+ ])assert.equal(status(text),'Unknown',JSON.stringify(text));
+ for(const text of [
+  '---\n# A comment\ndescription: Style\n---\nx',
+  '---\ndescription: >\n  "Quoted" text: with a colon\nname: style\n---\nx',
+  '---\ndisable-model-invocation: true\n---\nx'
+ ])assert.equal(status(text),'Expected',JSON.stringify(text));
+});

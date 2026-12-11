@@ -98,8 +98,9 @@ function imports(artifact) {
 const state = (status, reason, source) => ({status, reason, source});
 
 // Is a Claude rule path-scoped? Only a plain, unquoted top-level `paths:` key is trusted.
-// Anything that could hide a paths key from this limited parser (quoted or indented keys,
-// flow mappings, merge keys, malformed or unclosed delimiters) is 'unknown', never unscoped.
+// Anything that could hide a paths key from this limited parser (quoted, escaped, explicit `?`
+// or indented keys, flow mappings, merge keys, non-mapping front matter, malformed or unclosed
+// delimiters) is 'unknown', never unscoped. This is a whitelist, not a YAML parser.
 function claudeRuleScope(text) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
   if (lines[0].trimEnd() !== '---') return 'unscoped';
@@ -108,7 +109,13 @@ function claudeRuleScope(text) {
   if (end < 0 || lines[end] !== '---') return 'unknown';
   const block = lines.slice(1, end);
   if (block.some(line => /^paths\s*:/.test(line))) return 'scoped';
-  if (block.some(line => /(^|[\s{,'"])['"]?paths['"]?\s*:/.test(line) || /^\s*<<\s*:/.test(line))) return 'unknown';
+  const possiblePathsKey = line => /(^|[\s{,'"])['"]?paths['"]?\s*:/.test(line)
+    || /^\s*<<\s*:/.test(line)              // merge key
+    || /^\s*\?(\s|$)/.test(line)             // explicit key
+    || /^\s*"[^"]*\\[^"]*"\s*:/.test(line);  // escaped double-quoted key
+  // Top-level (unindented) lines must be blank, comments or plain `key:` entries.
+  const plainTopLevel = line => !line.trim() || line.startsWith('#') || /^\s/.test(line) || /^[A-Za-z0-9_][A-Za-z0-9_.-]*\s*:(\s|$)/.test(line);
+  if (block.some(line => possiblePathsKey(line) || !plainTopLevel(line))) return 'unknown';
   return 'unscoped';
 }
 
