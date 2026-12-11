@@ -11,3 +11,7 @@
 This entry defines release checks, not results. The latest candidate combines the stacked features with the Research before implementation contributor instructions. Unit tests, deterministic HTML rebuild, self-scan and Chromium smoke tests must pass before review. Browser smoke now attempts direct file navigation by default and checks page errors and HTTP requests through the final scenario. Explicit set_content fallback remains available but does not establish file:// compatibility. The browser dependency is test-only. See the candidate PR and Actions logs for actual results; real agent behavior, other browsers/platforms and private-project feedback remain separate release gates.
 
 Research: https://playwright.dev/python/docs/ci and https://playwright.dev/python/docs/browsers describe CI Chromium installation; https://pypi.org/project/playwright/1.65.3/ identifies the pinned test release. Reuse existing Playwright smoke tests rather than introducing a second framework. Test runtime and Actions minutes are not free in every account.
+
+## Integration review results — 2026-12-11
+
+Executed on `integration/v0.2-review` (macOS, Node v22.23.1, Playwright 1.65.3 Chromium via direct `file://`): 28/28 unit tests including self-scan, reproducible build, browser smoke PASS, no HTTP requests, no horizontal overflow at 320–1280 px. Details, probes, screenshots and what was not tested: [docs/reviews/2026-12-11-integration-review.md](reviews/2026-12-11-integration-review.md).
