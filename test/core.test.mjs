@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {analyze,kind,metadata,imports,audit,MAX_BYTES,setupAdvice,contextBudget,DEFAULT_CODEX_BUDGET,STATUSES} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
+import {analyze,kind,metadata,imports,audit,MAX_BYTES,setupAdvice,contextBudget,DEFAULT_CODEX_BUDGET,STATUSES,WARNING_CODES} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
 const file=(path,text='guide')=>({path,text});const get=(m,p,a='Codex')=>m.artifacts.find(x=>x.path===p).links[a];
 test('recognized paths and traversal rejection',()=>{assert.equal(kind('docs/intro.md'),'Knowledge');assert.equal(kind('../AGENTS.md'),null);assert.equal(kind('.env'),null);assert.equal(kind('node_modules/x/AGENTS.md'),null);assert.equal(kind('a/.claude/skills/x/SKILL.md'),'Skill');});
 test('Codex directory scope and override',()=>{const m=analyze(DEMO,{cwd:'src/ui'});assert.equal(get(m,'AGENTS.md').status,'Expected');assert.equal(get(m,'src/ui/AGENTS.md').status,'Skipped');assert.equal(get(m,'src/ui/AGENTS.override.md').status,'Expected');assert.equal(get(analyze(DEMO),'src/ui/AGENTS.md').status,'Conditional');});
@@ -252,4 +252,38 @@ test('budget totals use the shared status vocabulary and add up to the total',()
   assert.deepEqual(Object.keys(b.totals),STATUSES);
   assert.equal(Object.values(b.totals).reduce((x,y)=>x+y,0),b.total);
  }
+});
+
+// Audit schema 2: stable warning codes assigned where findings are generated, never parsed from messages.
+const codeFixture=()=>analyze([
+ file('CLAUDE.md','@docs/missing-SECRET_IMPORT.md\n@~/SECRET_HOME.md\n@docs/a.md'),
+ file('docs/a.md','@b.md'),file('docs/b.md','@a.md'),
+ file('.agents/skills/x/SKILL.md','---\nname: x\n---\nSECRET_SKILL_BODY'),
+ file('AGENTS.md','SECRET_SHARED_TEXT'),file('.claude/CLAUDE.md','SECRET_SHARED_TEXT')
+]);
+test('every finding carries a stable code from the documented list',()=>{
+ const m=codeFixture();
+ const byCode=c=>m.warnings.filter(w=>w.code===c).map(w=>w.path);
+ assert.deepEqual(byCode('import-target-missing'),['CLAUDE.md']);
+ assert.deepEqual(byCode('import-outside-scope'),['CLAUDE.md']);
+ assert.deepEqual(byCode('skill-metadata-incomplete'),['.agents/skills/x/SKILL.md']);
+ assert.deepEqual(byCode('duplicate-instructions'),['.claude/CLAUDE.md']);
+ assert.equal(byCode('import-cycle').length,1);
+ assert.deepEqual(analyze([file('docs/a.md')]).warnings.map(w=>[w.code,w.path]),[['no-root-instructions',null]]);
+ for(const model of [m,analyze(DEMO),analyze(DEMO,{cwd:'src/ui'})])for(const w of model.warnings)assert.ok(WARNING_CODES.includes(w.code),w.code);
+ assert.equal(new Set(WARNING_CODES).size,WARNING_CODES.length);
+});
+test('audit schema 2 exports status, source, code and path only',()=>{
+ const m=codeFixture(),out=audit(m),json=JSON.stringify(out);
+ assert.equal(out.schema,2);
+ assert.deepEqual(Object.keys(out),['schema','scope','claudeMode','artifacts','warnings','note']);
+ for(const w of out.warnings){assert.deepEqual(Object.keys(w),['code','path']);assert.ok(WARNING_CODES.includes(w.code));}
+ assert.equal(out.warnings.length,m.warnings.length);
+ for(const a of out.artifacts){
+  assert.deepEqual(Object.keys(a),['path','kind','links']);
+  for(const l of Object.values(a.links)){assert.deepEqual(Object.keys(l),['status','source']);assert.ok(STATUSES.includes(l.status));}
+ }
+ // No contents, raw import strings, finding messages or free-text reasons.
+ for(const secret of ['SECRET','@','Import cycle','Unresolved','Identical','reason','relatedPaths','message'])assert.ok(!json.includes(secret),secret);
+ assert.ok(json.includes('Not auto-loaded'));
 });

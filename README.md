@@ -27,7 +27,7 @@ For the CLI, Node.js 22+ is required. No package install is needed:
 node scan.mjs /path/to/your/project /tmp/contextcanvas-snapshot.json
 ```
 
-Import that JSON via **Import snapshot**. The output must be a new file; the scanner refuses to overwrite an existing one. The snapshot contains document text. Keep it private and do not commit it. The **Export audit** button instead produces a smaller metadata-only report; review paths before sharing it.
+Import that JSON via **Import snapshot**. The output must be a new file; the scanner refuses to overwrite an existing one. The snapshot contains document text. Keep it private and do not commit it. The **Export audit** button instead produces a smaller metadata-only report (format: [docs/AUDIT.md](docs/AUDIT.md)); review paths before sharing it.
 
 ## What it can tell you
 

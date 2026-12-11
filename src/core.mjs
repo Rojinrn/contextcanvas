@@ -11,6 +11,16 @@ export const SOURCES = {
 // 'On demand' is only used for skills an agent supports activating; 'Not auto-loaded' means no
 // automatic loading relationship is modeled (the agent can still read the file when asked).
 export const STATUSES = ['Expected', 'Conditional', 'On demand', 'Not auto-loaded', 'Skipped', 'Unknown'];
+// Stable machine-readable finding codes. Assigned where findings are generated and exported in the
+// audit; never derived from messages. Documented in docs/AUDIT.md; add new codes, never rename.
+export const WARNING_CODES = [
+  'import-target-missing',
+  'import-outside-scope',
+  'import-cycle',
+  'skill-metadata-incomplete',
+  'duplicate-instructions',
+  'no-root-instructions'
+];
 export const MAX_BYTES = 262144;
 export const MAX_FILES = 500;
 
@@ -243,15 +253,17 @@ export function analyze(files, {cwd = '', claudeMode = 'fallback'} = {}) {
   const warnings = [];
   for (const a of artifacts) {
     for (const i of a.imports) {
-      if (!i.target || !byPath.has(i.target)) warnings.push({path: a.path, message: 'Unresolved or outside scanned scope: @' + i.raw});
+      if (!i.target) warnings.push({code: 'import-outside-scope', path: a.path, message: 'Unresolved or outside scanned scope: @' + i.raw});
+      else if (!byPath.has(i.target)) warnings.push({code: 'import-target-missing', path: a.path, message: 'Unresolved or outside scanned scope: @' + i.raw});
     }
     if (a.kind === 'Skill') {
       const m = metadata(a.text);
-      if (!m.name || !m.description) warnings.push({path: a.path, message: 'Skill metadata missing name or description (simple scalar check).'});
+      if (!m.name || !m.description) warnings.push({code: 'skill-metadata-incomplete', path: a.path, message: 'Skill metadata missing name or description (simple scalar check).'});
     }
   }
   for (const paths of duplicateInstructions(artifacts)) {
     warnings.push({
+      code: 'duplicate-instructions',
       path: paths[0],
       relatedPaths: paths,
       message: 'Identical instruction text in ' + paths.length + ' files. Review whether separate copies are intentional; consider shared guidance if appropriate. This does not establish duplicate runtime loading.'
@@ -265,7 +277,7 @@ export function analyze(files, {cwd = '', claudeMode = 'fallback'} = {}) {
       const next = byPath.get(i.target);
       if (!next) continue;
       if (chain.includes(next.path)) {
-        warnings.push({path: a.path, message: 'Import cycle: ' + [...chain, next.path].join(' → ')});
+        warnings.push({code: 'import-cycle', path: a.path, message: 'Import cycle: ' + [...chain, next.path].join(' → ')});
         continue;
       }
       if (next.links['Claude Code'].status !== 'Expected') {
@@ -278,7 +290,7 @@ export function analyze(files, {cwd = '', claudeMode = 'fallback'} = {}) {
   for (const a of roots) visit(a, [a.path], 0);
 
   if (!artifacts.some(a => a.path === 'AGENTS.md' || a.path === 'CLAUDE.md' || a.path === 'AGENTS.override.md')) {
-    warnings.push({path: null, message: 'No recognized root instructions found in selected files.'});
+    warnings.push({code: 'no-root-instructions', path: null, message: 'No recognized root instructions found in selected files.'});
   }
   return {
     artifacts,
@@ -376,7 +388,8 @@ export function contextBudget(model, agent, limit = DEFAULT_CODEX_BUDGET) {
 // Metadata-only export: no file contents and no free-text reasons.
 export function audit(model) {
   return {
-    schema: 1,
+    // Schema 2 (T6/T10): 'Not auto-loaded' status and warning codes. See docs/AUDIT.md.
+    schema: 2,
     scope: model.cwd || '.',
     claudeMode: model.claudeMode,
     artifacts: model.artifacts.map(({path, kind, links}) => ({
@@ -384,7 +397,7 @@ export function audit(model) {
       kind,
       links: Object.fromEntries(Object.entries(links).map(([k, v]) => [k, {status: v.status, source: v.source}]))
     })),
-    warnings: model.warnings.map(({path}) => ({path})),
-    note: 'Static predictions, not session telemetry. No file contents or free-text reasons included.'
+    warnings: model.warnings.map(({code, path}) => ({code, path})),
+    note: 'Static predictions, not session telemetry. Exports only paths, kinds, statuses, rule sources and warning codes.'
   };
 }

@@ -93,6 +93,11 @@ def scenario_snapshot_escaping_and_audit(page, snapshot):
         page.locator('#export').click()
     data = json.loads(Path(dl.value.path()).read_text())
     assert len(data['artifacts']) == 4 and 'injected' not in json.dumps(data)
+    assert data['schema'] == 2 and all(list(w) == ['code', 'path'] for w in data['warnings'])
+    # An audit export is not a snapshot; importing it is refused and the current inventory is kept.
+    page.locator('#snapshot').set_input_files(dl.value.path())
+    expect(page.locator('#error')).to_have_text('Invalid snapshot')
+    expect(page.locator('#total')).to_have_text('4')
 
 
 def scenario_folder_picker_and_reset(page, fixture):

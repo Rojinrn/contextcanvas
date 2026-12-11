@@ -104,7 +104,7 @@ function record(files, options) {
     for (const i of a.imports) lines.push(`import ${a.path}:${i.line} @${i.raw} -> ${i.target}`);
   }
   for (const r of model.references) lines.push(`reference ${r.from}:${r.line} -> ${r.to} (${r.status})`);
-  for (const w of model.warnings) lines.push(`warning ${w.path} | ${w.message}${w.relatedPaths ? ' | ' + w.relatedPaths.join(', ') : ''}`);
+  for (const w of model.warnings) lines.push(`warning ${w.code} ${w.path} | ${w.message}${w.relatedPaths ? ' | ' + w.relatedPaths.join(', ') : ''}`);
   for (const agent of AGENTS) {
     const advice = setupAdvice(model, agent);
     lines.push(`doctor ${agent}: ${advice.status} | ${advice.paths.join(', ')} | draft=${advice.draft ? advice.draft.filename : 'none'} | ${advice.message}`);

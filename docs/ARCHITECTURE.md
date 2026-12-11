@@ -20,7 +20,7 @@
 
 ## Boundaries
 
-- `src/core.mjs`: classifier, simple metadata and import parsing, resolver, findings and audit. Pure functions; unit-tested.
+- `src/core.mjs`: classifier, simple metadata and import parsing, resolver, findings with stable codes, and the metadata-only audit ([AUDIT.md](AUDIT.md), schema 2). Pure functions; unit-tested.
 - `src/ui.mjs`: UI state and rendering, folder/snapshot selection and export.
 - `src/demo.mjs`: synthetic example.
 - `scan.mjs`: Node file inventory with known-directory exclusions and basic bounds. Does not execute input.
