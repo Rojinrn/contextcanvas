@@ -130,3 +130,7 @@ Actual production screenshots of `index.html` with synthetic data only, in [asse
 - **One browser engine.** Only Chromium was run; Firefox and Safari were not.
 - **Design weaknesses that remain:** narrow directory brackets lose their labels at scale; the 500-file overview is for navigation, not reading; vertical labels are slower to read; red marks both Unknown and findings; on phones the tapped row scrolls under the sticky agent switch while its readout heading is shown.
 - T11–T13 (symlink visibility, inline imports, Cursor status) remain deferred.
+
+## Follow-up — T9 (completed after B.2)
+
+The T9 limitation above describes the original B.2 commit, not the current implementation. Code head `ea9706b` implements a shared BOM-preserving lossy UTF-8 decoder, optional schema 1 raw-size metadata, plausibility checks for imported sizes, raw-byte-aware budgets with decoded-text fallback, Codex-specific Unicode whitespace handling, and corrected zero-budget wording. Audit schema 2 is unchanged. The review of 2026-12-12 confirmed [hosted CI](https://github.com/Rojinrn/contextcanvas/actions/runs/48872184700): 67/67 tests and both browser suites passed; build reproducibility passed. Snapshot metadata is not authenticated. Remaining edge cases include blank truncated prefixes, multi-environment budgeting, and decoded text exceeding the per-file cap. No live agent validation or new performance benchmark is claimed. See [VALIDATION.md](../VALIDATION.md) and [RULES.md](../RULES.md).
