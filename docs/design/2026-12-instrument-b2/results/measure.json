@@ -1,0 +1,378 @@
+{
+ "contrast": [
+  {
+   "theme": "light",
+   "pair": "ink on sheet",
+   "kind": "text",
+   "ratio": 15.78,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "ink-2 on sheet",
+   "kind": "text",
+   "ratio": 8.34,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "ink-3 on sheet",
+   "kind": "text",
+   "ratio": 5.84,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "ink on body",
+   "kind": "text",
+   "ratio": 13.29,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "ink-2 on body",
+   "kind": "text",
+   "ratio": 7.02,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "ink-3 on body",
+   "kind": "text",
+   "ratio": 4.92,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "probe on sheet",
+   "kind": "text",
+   "ratio": 5.09,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "alert on sheet",
+   "kind": "text",
+   "ratio": 5.4,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "potential on sheet",
+   "kind": "non-text",
+   "ratio": 5.62,
+   "needed": 3,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "probe-line on sheet",
+   "kind": "non-text",
+   "ratio": 3.43,
+   "needed": 3,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "control on sheet",
+   "kind": "non-text",
+   "ratio": 4.06,
+   "needed": 3,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "control on body",
+   "kind": "non-text",
+   "ratio": 3.42,
+   "needed": 3,
+   "pass": true
+  },
+  {
+   "theme": "light",
+   "pair": "ink-3 on sheet",
+   "kind": "non-text",
+   "ratio": 5.84,
+   "needed": 3,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "ink on sheet",
+   "kind": "text",
+   "ratio": 17.01,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "ink-2 on sheet",
+   "kind": "text",
+   "ratio": 11.1,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "ink-3 on sheet",
+   "kind": "text",
+   "ratio": 7.28,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "ink on body",
+   "kind": "text",
+   "ratio": 15.82,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "ink-2 on body",
+   "kind": "text",
+   "ratio": 10.32,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "ink-3 on body",
+   "kind": "text",
+   "ratio": 6.77,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "probe on sheet",
+   "kind": "text",
+   "ratio": 10.77,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "alert on sheet",
+   "kind": "text",
+   "ratio": 7.55,
+   "needed": 4.5,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "potential on sheet",
+   "kind": "non-text",
+   "ratio": 9.75,
+   "needed": 3,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "probe-line on sheet",
+   "kind": "non-text",
+   "ratio": 10.77,
+   "needed": 3,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "control on sheet",
+   "kind": "non-text",
+   "ratio": 5.48,
+   "needed": 3,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "control on body",
+   "kind": "non-text",
+   "ratio": 5.1,
+   "needed": 3,
+   "pass": true
+  },
+  {
+   "theme": "dark",
+   "pair": "ink-3 on sheet",
+   "kind": "non-text",
+   "ratio": 7.28,
+   "needed": 3,
+   "pass": true
+  }
+ ],
+ "desktop": [
+  {
+   "inventory": "demo",
+   "files": 11,
+   "window_capacity": 11,
+   "initial_render_ms": 27.9,
+   "navigation_to_first_render_ms": 123.6,
+   "dom_nodes": 376,
+   "option_nodes_in_dom": 11,
+   "probe_move_ms_median": 1.0,
+   "probe_move_ms_max": 1.5,
+   "keyboard_end_reaches_last_file": true,
+   "keyboard_home_reaches_first_file": true,
+   "keyboard_pagedown_position": 11,
+   "keyboard_arrowdown_changes_agent": true,
+   "agent_switch_ms": 2.1,
+   "focus_stays_on_spectrum": true,
+   "filter_render_ms": 2.3,
+   "label_overlaps": 0,
+   "band_label_overflow": 0,
+   "callout_outside_plot": 0,
+   "longest_path": ".agents/skills/release/SKILL.md",
+   "longest_path_chars": 31,
+   "readout_overflow_with_longest_path": 0
+  },
+  {
+   "inventory": "100",
+   "files": 100,
+   "window_capacity": 32,
+   "initial_render_ms": 5.4,
+   "navigation_to_first_render_ms": 16,
+   "dom_nodes": 848,
+   "option_nodes_in_dom": 32,
+   "probe_move_ms_median": 2.2,
+   "probe_move_ms_max": 4.4,
+   "keyboard_end_reaches_last_file": true,
+   "keyboard_home_reaches_first_file": true,
+   "keyboard_pagedown_position": 33,
+   "keyboard_arrowdown_changes_agent": true,
+   "agent_switch_ms": 4.6,
+   "focus_stays_on_spectrum": true,
+   "filter_render_ms": 3.3,
+   "label_overlaps": 0,
+   "band_label_overflow": 0,
+   "callout_outside_plot": 0,
+   "longest_path": "packages/design-system/.cursor/rules/tokens-and-theming-for-every-component.mdc",
+   "longest_path_chars": 79,
+   "readout_overflow_with_longest_path": 0
+  },
+  {
+   "inventory": "500",
+   "files": 500,
+   "window_capacity": 32,
+   "initial_render_ms": 5.4,
+   "navigation_to_first_render_ms": 16.7,
+   "dom_nodes": 1646,
+   "option_nodes_in_dom": 32,
+   "probe_move_ms_median": 3.45,
+   "probe_move_ms_max": 4.8,
+   "keyboard_end_reaches_last_file": true,
+   "keyboard_home_reaches_first_file": true,
+   "keyboard_pagedown_position": 33,
+   "keyboard_arrowdown_changes_agent": true,
+   "agent_switch_ms": 4.7,
+   "focus_stays_on_spectrum": true,
+   "filter_render_ms": 4.2,
+   "label_overlaps": 0,
+   "band_label_overflow": 0,
+   "callout_outside_plot": 0,
+   "longest_path": "packages/design-system/.cursor/rules/tokens-and-theming-for-every-component.mdc",
+   "longest_path_chars": 79,
+   "readout_overflow_with_longest_path": 0
+  }
+ ],
+ "tab_stops": [
+  {
+   "inventory": "demo",
+   "tab_stops": 21,
+   "unnamed": [],
+   "no_visible_focus": []
+  },
+  {
+   "inventory": "100",
+   "tab_stops": 28,
+   "unnamed": [],
+   "no_visible_focus": []
+  },
+  {
+   "inventory": "500",
+   "tab_stops": 28,
+   "unnamed": [],
+   "no_visible_focus": []
+  }
+ ],
+ "overflow": {
+  "demo": {
+   "320": 0,
+   "390": 0,
+   "768": 0,
+   "820": 0,
+   "1024": 0,
+   "1280": 0,
+   "1440": 0
+  },
+  "100": {
+   "320": 0,
+   "390": 0,
+   "768": 0,
+   "820": 0,
+   "1024": 0,
+   "1280": 0,
+   "1440": 0
+  },
+  "500": {
+   "320": 0,
+   "390": 0,
+   "768": 0,
+   "820": 0,
+   "1024": 0,
+   "1280": 0,
+   "1440": 0
+  },
+  "empty": {
+   "320": 0,
+   "390": 0,
+   "768": 0,
+   "820": 0,
+   "1024": 0,
+   "1280": 0,
+   "1440": 0
+  }
+ },
+ "phone": [
+  {
+   "inventory": "demo",
+   "readout_top_px": 158,
+   "readout_visible": true,
+   "readout_focused": true,
+   "readout_starts_below_row": true,
+   "targets_under_44px": 0,
+   "page_height_px": 3607
+  },
+  {
+   "inventory": "100",
+   "readout_top_px": 194,
+   "readout_visible": true,
+   "readout_focused": true,
+   "readout_starts_below_row": true,
+   "targets_under_44px": 0,
+   "page_height_px": 5816
+  },
+  {
+   "inventory": "500",
+   "readout_top_px": 194,
+   "readout_visible": true,
+   "readout_focused": true,
+   "readout_starts_below_row": true,
+   "targets_under_44px": 0,
+   "page_height_px": 5926
+  }
+ ],
+ "errors": [],
+ "motion": {
+  "changed_rings_with_reduced_motion": 0,
+  "changed_rings_normally": 13
+ }
+}
