@@ -185,6 +185,14 @@ export function budgetRuler(codex) {
   return {scale, limitAt: pct(limit), segments, detail, share: limit ? requested / limit : null};
 }
 
+// The last figure of the budget line. A zero limit means no bytes fit, not that there is no limit.
+export function limitShare({limit, requested}) {
+  if (limit === 0) return {label: 'Limit 0 B:', value: requested ? 'no instruction bytes fit' : 'nothing would fit'};
+  const share = requested / limit;
+  const value = share > 0 && share < 0.001 ? 'under 0.1%' : (share * 100).toFixed(1).replace(/\.0$/, '') + '%';
+  return {label: 'Share of the limit', value};
+}
+
 // What needs a look, near the top of the page. Findings come from the analyzer and carry stable
 // codes. Skipped and Unknown are status notes for the selected agent, not errors.
 export function attentionSummary(model, agent) {

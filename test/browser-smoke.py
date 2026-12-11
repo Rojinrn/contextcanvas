@@ -207,7 +207,8 @@ def scenario_codex_budget(page):
     page.locator('#budget-limit').fill('0')
     page.locator('#budget-limit').press('Tab')
     expect(page.locator('#budget-content')).to_contain_text('Cut off 1,400 B')
-    expect(page.locator('#budget-content')).to_contain_text('Share of the limit no limit')
+    expect(page.locator('#budget-content')).to_contain_text('Limit 0 B: no instruction bytes fit')
+    assert 'no limit' not in page.locator('#budget-content').inner_text()
     html = page.locator('#chain').inner_html()
     assert 'NaN' not in html and 'Infinity' not in html
     # Out-of-range limits are refused.

@@ -1311,6 +1311,14 @@ function budgetRuler(codex) {
   return {scale, limitAt: pct(limit), segments, detail, share: limit ? requested / limit : null};
 }
 
+// The last figure of the budget line. A zero limit means no bytes fit, not that there is no limit.
+function limitShare({limit, requested}) {
+  if (limit === 0) return {label: 'Limit 0 B:', value: requested ? 'no instruction bytes fit' : 'nothing would fit'};
+  const share = requested / limit;
+  const value = share > 0 && share < 0.001 ? 'under 0.1%' : (share * 100).toFixed(1).replace(/\.0$/, '') + '%';
+  return {label: 'Share of the limit', value};
+}
+
 // What needs a look, near the top of the page. Findings come from the analyzer and carry stable
 // codes. Skipped and Unknown are status notes for the selected agent, not errors.
 function attentionSummary(model, agent) {
@@ -1946,17 +1954,12 @@ function treeNode(node) {
   return chip + (children ? `<ol>${children}</ol>` : '');
 }
 
-function shareText(share) {
-  if (share === null) return 'no limit';
-  if (share > 0 && share < 0.001) return 'under 0.1%';
-  return (share * 100).toFixed(1).replace(/\.0$/, '') + '%';
-}
-
 function renderBudget() {
   const c = budget.codex;
   let html;
   if (c) {
     const r = budgetRuler(c);
+    const share = limitShare(c);
     const label = `${exactBytes(c.requested)} in the chain against an assumed ${formatBytes(c.limit)} limit: ${exactBytes(c.within)} read, ${exactBytes(c.beyond)} cut off.`;
     html = '<div class="ruler">'
       + `<p class="ruler-caption">Against the assumed limit <span>linear scale, 0 to ${esc(formatBytes(r.scale))}</span></p>`
@@ -1976,7 +1979,7 @@ function renderBudget() {
       + `<span>In the chain <b>${esc(exactBytes(c.requested))}</b></span>`
       + `<span>Read within the limit <b>${esc(exactBytes(c.within))}</b></span>`
       + `<span${c.beyond ? ' class="over"' : ''}>Cut off <b>${esc(exactBytes(c.beyond))}</b></span>`
-      + `<span>Share of the limit <b>${esc(shareText(r.share))}</b></span></p>`
+      + `<span>${esc(share.label)} <b>${esc(share.value)}</b></span></p>`
       + '<p class="hint">Codex reads project instructions up to this many bytes and cuts the rest (pinned source). Your Codex configuration may use a different limit. Sizes are UTF-8 bytes of the decoded text, not raw file bytes or tokens.</p>';
   } else {
     html = `<p class="budget-line"><span>Predicted to load <b>${esc(exactBytes(budget.totals.Expected))}</b></span></p>`

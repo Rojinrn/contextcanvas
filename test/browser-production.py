@@ -283,7 +283,8 @@ def scenario_empty_and_zero(browser):
     page.locator('#budget-limit').press('Tab')
     html = page.content()
     assert 'NaN' not in html and 'Infinity' not in html and 'undefined' not in page.locator('#bench').inner_text()
-    expect(page.locator('#budget-content')).to_contain_text('Share of the limit no limit')
+    expect(page.locator('#budget-content')).to_contain_text('Limit 0 B: nothing would fit')
+    assert 'no limit' not in page.locator('#budget-content').inner_text()
     # The Doctor offers a starter for every agent; each downloads under a separate file name.
     names = []
     for agent in ('Codex', 'Claude Code', 'Cursor rules'):

@@ -1,6 +1,6 @@
 import {AGENTS, STATUSES, analyze, audit, kind, MAX_BYTES, MAX_FILES, setupAdvice, contextBudget, DEFAULT_CODEX_BUDGET} from './core.mjs';
 import {DEMO} from './demo.mjs';
-import {STATUS_HELP, SHORT_AGENT, FINDING_TITLES, FILTER_IDS, dirName, fileName, formatBytes, exactBytes, middleEllipsis, tailEllipsis, displayOrder, flaggedPaths, matchesFilter, visibleArtifacts, spectrumWindow, directoryRuns, codexChain, importTree, budgetRuler, attentionSummary, phoneGroups, glyph, glyphIcon, flagIcon} from './view.mjs';
+import {STATUS_HELP, SHORT_AGENT, FINDING_TITLES, FILTER_IDS, dirName, fileName, formatBytes, exactBytes, middleEllipsis, tailEllipsis, displayOrder, flaggedPaths, matchesFilter, visibleArtifacts, spectrumWindow, directoryRuns, codexChain, importTree, budgetRuler, limitShare, attentionSummary, phoneGroups, glyph, glyphIcon, flagIcon} from './view.mjs';
 
 // Browser UI, B.2 "Context Instrument". Predictions come from core.mjs and display decisions from
 // view.mjs; this module draws them and handles input. Every value derived from user files goes
@@ -573,17 +573,12 @@ function treeNode(node) {
   return chip + (children ? `<ol>${children}</ol>` : '');
 }
 
-function shareText(share) {
-  if (share === null) return 'no limit';
-  if (share > 0 && share < 0.001) return 'under 0.1%';
-  return (share * 100).toFixed(1).replace(/\.0$/, '') + '%';
-}
-
 function renderBudget() {
   const c = budget.codex;
   let html;
   if (c) {
     const r = budgetRuler(c);
+    const share = limitShare(c);
     const label = `${exactBytes(c.requested)} in the chain against an assumed ${formatBytes(c.limit)} limit: ${exactBytes(c.within)} read, ${exactBytes(c.beyond)} cut off.`;
     html = '<div class="ruler">'
       + `<p class="ruler-caption">Against the assumed limit <span>linear scale, 0 to ${esc(formatBytes(r.scale))}</span></p>`
@@ -603,7 +598,7 @@ function renderBudget() {
       + `<span>In the chain <b>${esc(exactBytes(c.requested))}</b></span>`
       + `<span>Read within the limit <b>${esc(exactBytes(c.within))}</b></span>`
       + `<span${c.beyond ? ' class="over"' : ''}>Cut off <b>${esc(exactBytes(c.beyond))}</b></span>`
-      + `<span>Share of the limit <b>${esc(shareText(r.share))}</b></span></p>`
+      + `<span>${esc(share.label)} <b>${esc(share.value)}</b></span></p>`
       + '<p class="hint">Codex reads project instructions up to this many bytes and cuts the rest (pinned source). Your Codex configuration may use a different limit. Sizes are UTF-8 bytes of the decoded text, not raw file bytes or tokens.</p>';
   } else {
     html = `<p class="budget-line"><span>Predicted to load <b>${esc(exactBytes(budget.totals.Expected))}</b></span></p>`

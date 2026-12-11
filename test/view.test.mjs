@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {analyze, contextBudget, STATUSES, WARNING_CODES} from '../src/core.mjs';
 import {DEMO} from '../src/demo.mjs';
 import {
-  STATUS_HELP, FINDING_TITLES, formatBytes, displayOrder, flaggedPaths, visibleArtifacts, spectrumWindow,
+  STATUS_HELP, FINDING_TITLES, limitShare, formatBytes, displayOrder, flaggedPaths, visibleArtifacts, spectrumWindow,
   directoryRuns, codexChain, importTree, budgetRuler, attentionSummary, phoneGroups, glyph, middleEllipsis
 } from '../src/view.mjs';
 
@@ -170,4 +170,13 @@ test('glyphs have a distinct shape per status and long names keep both ends', ()
   const shapes = STATUSES.map(s => glyph(s, 10, 0, 20, 6).replace(/[\d.-]+/g, '#'));
   assert.equal(new Set(shapes).size, STATUSES.length);
   assert.equal(middleEllipsis('tokens-and-theming-for-every-component.mdc', 24), 'tokens-and-t…mponent.mdc');
+});
+
+test('limitShare: a zero limit means nothing fits, never "no limit"', () => {
+  assert.deepEqual(limitShare({limit: 0, requested: 0}), {label: 'Limit 0 B:', value: 'nothing would fit'});
+  assert.deepEqual(limitShare({limit: 0, requested: 1400}), {label: 'Limit 0 B:', value: 'no instruction bytes fit'});
+  assert.deepEqual(limitShare({limit: 32768, requested: 0}), {label: 'Share of the limit', value: '0%'});
+  assert.deepEqual(limitShare({limit: 32768, requested: 20}), {label: 'Share of the limit', value: 'under 0.1%'});
+  assert.deepEqual(limitShare({limit: 1024, requested: 1400}), {label: 'Share of the limit', value: '136.7%'});
+  for (const v of [limitShare({limit: 0, requested: 0}), limitShare({limit: 0, requested: 5})]) assert.doesNotMatch(v.label + v.value, /no limit|NaN|Infinity/);
 });
