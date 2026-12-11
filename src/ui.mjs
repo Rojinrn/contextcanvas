@@ -234,8 +234,8 @@ function renderFiles() {
   $('hint').hidden = nothing || table;
   $('table-wrap').hidden = nothing || !table;
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === ui.view));
-  // Wide screens: without the spectrum rows, the agent needs another control.
-  $('agent-switch').classList.toggle('shown', table && !empty);
+  // Wide screens: whenever the spectrum rows are hidden (Table view, no files, no match), the agent needs another control.
+  $('agent-switch').classList.toggle('shown', table || nothing);
   if (phone.matches) {
     $('overview').hidden = true;
     renderList();

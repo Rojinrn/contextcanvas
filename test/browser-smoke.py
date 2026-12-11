@@ -173,6 +173,7 @@ def scenario_doctor_starter_draft(page):
     page.locator('#snapshot').set_input_files(str(empty))
     expect(page.locator('#doctor')).to_contain_text('Optional starting point')
     expect(page.locator('#empty-state')).to_be_visible()
+    expect(page.locator('#agent-switch')).to_be_visible()  # agents stay selectable without the spectrum rows
     expect(page.locator('#budget-content')).to_contain_text('In the chain 0 B')
     page.locator('#doctor .doctor-draft summary').click()
     with page.expect_download() as draft_dl:
