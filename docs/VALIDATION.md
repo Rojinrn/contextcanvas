@@ -15,3 +15,7 @@ Research: https://playwright.dev/python/docs/ci and https://playwright.dev/pytho
 ## Integration review results — 2026-12-11
 
 Executed on `integration/v0.2-review` (macOS, Node v22.23.1, Playwright 1.65.3 Chromium via direct `file://`): 28/28 unit tests including self-scan, reproducible build, browser smoke PASS, no HTTP requests, no horizontal overflow at 320–1280 px. Details, probes, screenshots and what was not tested: [docs/reviews/2026-12-11-integration-review.md](reviews/2026-12-11-integration-review.md).
+
+## B.2 production UI results — 2026-12-11
+
+Executed on `integration/v0.2-review` (macOS on Apple M1 Pro, Node v22.23.1, Playwright 1.65.3 with Chromium 159, direct `file://`): 59/59 unit and golden tests, reproducible build, browser smoke test PASS, and the new production browser test PASS on three runs at 11, 100 and 500 files. At 500 files the median analysis took 3.7–4.0 ms, a full render 6.2–7.6 ms and a probe move 3.7–4.05 ms on that machine. No horizontal overflow from 320 to 1440 px. Details, contrast figures, screenshots and what was not tested: [docs/reviews/2026-12-11-b2-production.md](reviews/2026-12-11-b2-production.md).

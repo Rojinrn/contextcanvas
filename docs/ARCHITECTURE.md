@@ -12,18 +12,33 @@
 
 **Trade-off:** plain JS instead of the earlier React/TypeScript proposal; no desktop integration, live file watching or drag-and-drop graph. This is intentionally a small foundation. Prefer a standard bundler and typed core when the complexity justifies them.
 
-## ADR-003: Grouped map and matrix
+## ADR-003: Grouped map and matrix (superseded by ADR-004)
 
 **Decision:** group artifacts by activation rather than draw a dense graph with many crossing edges. Use a comparison matrix for cross-agent questions and an inspector for evidence. Every user file preview is escaped. No generated HTML from input is inserted unescaped.
 
 **Trade-off:** the map is not yet a dependency-edge visualization. Add directed import edges or React Flow when real projects show a need.
 
+## ADR-004: Context spectrum and a pure view model (2026-12-11)
+
+**Decision:** replace the grouped map with the B.2 "Context Instrument" design approved in PR #19: a spectrum with one column per file and one row per agent, a probe that selects a file, a readout with the evidence, and an instruction chain with a linear byte ruler. The matrix stays as the Table view. Display decisions that need no DOM (order, filters, the spectrum window, the Codex chain, the Claude import tree, the ruler, the findings summary, phone groups, glyphs) live in `src/view.mjs` and are unit-tested. `src/ui.mjs` only draws them and handles input. Neither module decides a status: every prediction, reason, source, finding and budget figure comes from `src/core.mjs`. The core gained one field, `importedFrom`, so the UI never parses reason text.
+
+**Why:** the map grouped files by one agent's status, so comparing agents meant switching back and forth. The spectrum shows all three agents for every file at once, and the probe ties the spectrum, chain and readout to one selection. A pure view module keeps the rendering code small enough to read and lets the tricky parts be tested without a browser.
+
+**Trade-off:**
+- Above about 32 files the spectrum shows a window, with an overview strip and keyboard paging. The overview marks at 500 files are for navigation, not reading.
+- Directory brackets lose their labels when narrow; the probed file's directory is always named.
+- Vertical file labels are harder to read than horizontal ones.
+- Load order is drawn only for Codex, where the pinned source supports it. Claude Code and Cursor show what is predicted to load, without an order.
+- The page follows the system light or dark setting; there is no theme switch and no URL state, so nothing about a project is written to the address bar.
+- The build concatenates modules into one script scope; `build.mjs` now refuses duplicate top-level names across modules.
+
 ## Boundaries
 
 - `src/core.mjs`: classifier, simple metadata and import parsing, resolver, findings with stable codes, and the metadata-only audit ([AUDIT.md](AUDIT.md), schema 2). Pure functions; unit-tested.
-- `src/ui.mjs`: UI state and rendering, folder/snapshot selection and export.
+- `src/view.mjs`: pure display decisions derived from the core's output (no DOM, no statuses decided). Unit-tested.
+- `src/ui.mjs`: UI state, drawing, events, folder/snapshot selection and export. Records `cc:analyze`, `cc:render` and `cc:probe` User Timing measures for tests.
 - `src/demo.mjs`: synthetic example.
 - `scan.mjs`: Node file inventory with known-directory exclusions and basic bounds. Does not execute input.
 - `build.mjs`: release HTML generation.
 
-Data flow: raw local files → filtered artifacts → expected links and findings → map, matrix, inspector. Static status must never be silently promoted to observed status.
+Data flow: raw local files → filtered artifacts → expected links and findings → view model → spectrum, table, instruction chain, readout. Static status must never be silently promoted to observed status.

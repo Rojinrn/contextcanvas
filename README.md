@@ -4,9 +4,9 @@
 
 A local-first, read-only inspector for project instructions, agent skills, rules and documentation. Stop guessing which guidance is expected to load when switching between coding agents.
 
-![Initial ContextCanvas prototype with the synthetic workspace](docs/assets/preview.png)
+![ContextCanvas showing the synthetic demo: a context spectrum with one column per file and one row per agent, the readout for the selected file, and the findings summary above](docs/assets/preview.png)
 
-*Screenshot from v0.1; the current release candidate adds relationships, health, doctor and budget panels.*
+*The v0.2 candidate with the built-in synthetic demo. Each column is a file and each row an agent; the readout explains the selected file. More screenshots, including dark mode, phones and a 500-file inventory: [docs/reviews/assets/b2-production](docs/reviews/assets/b2-production).*
 
 ## Why this exists
 
@@ -17,9 +17,10 @@ ContextCanvas makes that relationship inspectable, with evidence and explicit un
 ## Try it
 
 1. Open `index.html` in a recent Chromium-based browser. The synthetic sample is already loaded. No install or API key needed.
-2. Select Codex, Claude Code or the Cursor-style rules lens. Click a file to see its predicted activation and supporting rule reference.
-3. Switch to Matrix to compare all three. Enter `src/ui` as the working directory to see Codex's nested override behavior.
-4. Open a trusted project folder, or import a CLI snapshot (recommended for dot-directories and symlink exclusion).
+2. The demo opens with `src/ui` as the working directory, on a file Codex skips because an override replaces it. **Needs a look** at the top lists the findings.
+3. In the **context spectrum**, each column is a file and each row an agent. Click a column, or use the arrow keys, to move the probe; the readout beside it shows each agent's predicted status, the reason and the rule source. Up and Down change the agent. **Table** shows the same files as a matrix.
+4. The **instruction chain** below shows what the selected agent is predicted to read here, and for Codex how much fits the assumed byte limit.
+5. Open a trusted project folder, or import a CLI snapshot (recommended for dot-directories and symlink exclusion).
 
 For the CLI, Node.js 22+ is required. No package install is needed:
 
@@ -42,7 +43,7 @@ These are *predictions*, not runtime telemetry, permission guarantees or evidenc
 
 ### Follow file relationships
 
-The artifact inspector shows incoming and outgoing supported standalone `@path` references with source line numbers. Select a found target to navigate between files. “Found” means a target exists in the scanned inventory, not that any agent loaded it. Missing or outside-scope references remain explicitly uncertain. No references or raw target text are added to audit exports.
+The readout shows incoming and outgoing supported standalone `@path` references with source line numbers. Select a found target to navigate between files. For Claude Code, the instruction chain nests each import under the file that imports it and shows missing targets beside it. Load order is only claimed for Codex, where the pinned source joins files from the project root to the working directory. “Found” means a target exists in the scanned inventory, not that any agent loaded it. Missing or outside-scope references remain explicitly uncertain. No references or raw target text are added to audit exports.
 
 ### Context Health: identical instruction copies
 
@@ -54,7 +55,7 @@ A local advisory panel explains whether the selected static agent model has reco
 
 ### Context Budget Explorer: inspect size before a session
 
-Review UTF-8 byte totals of decoded recognized text by predicted activation status and the largest files. For Codex, simulate a configurable project-doc byte limit (default 32 KiB) against expected root-to-selected-directory instruction files. The chain identifies bytes that fit, partially fit or fall beyond the assumed limit; search filters do not change totals. For Claude Code and Cursor rules, only size breakdown is shown. No claim of actual loading, token counts, prompt size, billing or savings. Re-encoding text can differ from raw disk bytes. Global settings, trust, discovery and incomplete inventories are not modeled. See [research issue #12](https://github.com/Rojinrn/contextcanvas/issues/12).
+Review UTF-8 byte totals of decoded recognized text by predicted activation status and the largest files. For Codex, simulate a configurable project-doc byte limit (default 32 KiB) against expected root-to-selected-directory instruction files. A linear ruler shows the chain against the assumed limit; when the chain is under a quarter of the limit, a second, separately labelled bar magnifies the chain alone. Chain chips show bytes that fit, are partly read or fall beyond the limit; search filters do not change totals. For Claude Code and Cursor rules, only size breakdown is shown. No claim of actual loading, token counts, prompt size, billing or savings. Re-encoding text can differ from raw disk bytes. Global settings, trust, discovery and incomplete inventories are not modeled. See [research issue #12](https://github.com/Rojinrn/contextcanvas/issues/12).
 
 ## Architecture
 
@@ -63,12 +64,13 @@ flowchart LR
   A[Folder picker or CLI snapshot] --> B[Recognized artifact inventory]
   B --> C[Pure static resolver]
   C --> D[Unified context model]
-  D --> E[Map and matrix]
-  D --> F[Evidence inspector]
+  D --> V[Pure view model]
+  V --> E[Spectrum, table and instruction chain]
+  V --> F[Readout with evidence]
   D --> G[Metadata audit]
 ```
 
-A browser UI and a Node CLI share the same artifact classifier. The resolver is a pure JavaScript function; it needs neither file system access nor a model API. The release HTML is generated from readable source files and runs without runtime dependencies. File previews are escaped text, not executable Markdown/HTML.
+A browser UI and a Node CLI share the same artifact classifier. The resolver is a pure JavaScript function; it needs neither file system access nor a model API. A second pure module, `src/view.mjs`, turns its output into display decisions (order, filters, spectrum window, chain, ruler) without ever deciding a status. The release HTML is generated from readable source files and runs without runtime dependencies. File previews are escaped text, not executable Markdown/HTML.
 
 ```sh
 npm test       # Node's built-in test runner
@@ -98,6 +100,9 @@ python -m pip install -r test/requirements.txt
 python -m playwright install chromium
 npm run build
 python test/browser-smoke.py
+python test/browser-production.py
 ```
+
+The smoke test walks through every feature on the demo and small fixtures. The production test imports synthetic 100- and 500-file monorepos (`test/synthetic_inventory.py`) by snapshot and by folder, and checks readability, phones, empty states, downloads, hostile names, fallback fonts, dark mode, reduced motion and contrast. It prints analysis, render and probe timings; set `CONTEXTCANVAS_PERF_OUT=file.json` to keep them.
 
 On Linux CI install system dependencies with `python -m playwright install --with-deps chromium`. If a controlled browser environment blocks `file://`, set `CONTEXTCANVAS_TEST_SET_CONTENT=1` to exercise the generated HTML via Playwright instead; that fallback does not verify local navigation. Optional `CHROMIUM_PATH` overrides the executable. The app itself does not require Python or Playwright.
