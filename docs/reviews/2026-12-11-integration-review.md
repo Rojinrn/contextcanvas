@@ -72,7 +72,7 @@ None found. No data leaves the machine, no scanned content executes, and `main` 
 | M1 | Identical import-only wrappers in different directories (`CLAUDE.md` and `src/CLAUDE.md`, each `@AGENTS.md`) were reported as identical instructions, contrary to #8's acceptance criteria. | Probe output: `[ 'CLAUDE.md', 'src/CLAUDE.md' ]`. | **Fixed.** Files whose non-blank lines are all standalone imports are skipped. Unit test added. |
 | M2 | Root `.claude/rules/*.md` without `paths` was Conditional, but the official docs say such rules load at launch. | https://code.claude.com/docs/en/memory, re-read 2026-12-11. | **Fixed.** Now Expected; path-scoped and nested rules stay Conditional. Unit test added; `docs/RULES.md` updated with the source. |
 | M3 | Claude recognizes `@path` imports anywhere in the text, but the parser only sees standalone lines. Inline imports are missed, so their targets show as "On demand". | Same documentation. | Documented in RULES.md; not changed (would be a parser change that needs fixtures; see R5). |
-| M4 | Codex documentation says it "stops adding files" at the byte limit and does not say whether a straddling file is cut. The Budget Explorer shows a "Partially fits" truncation as if established. | https://learn.chatgpt.com/docs/agent-configuration/agents-md (redirect target of the developers.openai.com URL). | Documented as unverified in RULES.md. Needs one real Codex run to settle. |
+| M4 | Codex documentation says it "stops adding files" at the byte limit and does not say whether a straddling file is cut. The Budget Explorer shows a "Partially fits" truncation as if established. | https://learn.chatgpt.com/docs/agent-configuration/agents-md (redirect target of the developers.openai.com URL). | **Resolved by source evidence (follow-up).** Pinned Codex source calls `data.truncate(remaining)`, so the partial-fit visualization is kept. Evidence and limits are recorded in RULES.md. The installed Codex version and real sessions remain unverified (#1). |
 | M5 | "On demand" conflates "agent can activate this skill" with "nothing loads this file automatically" (README, docs). First-time users will read it as "the agent loads it when needed". | Sample map: README.md and docs/product.md sit in the same "On demand" group as skills. | Recommendation R3. |
 
 ### Low / non-critical
@@ -160,7 +160,7 @@ They were captured before the focus fix, which does not change the visuals.
 5. **R5. Fidelity.** Do these as rule changes with fixtures, per AGENTS.md:
    - inline `@imports` that skip code spans (M3);
    - Claude setting names (`claude-md-or-agents-md`, and so on) in the mode selector;
-   - one real Codex session to settle whether a straddling file is truncated (M4).
+   - ~~one real Codex session to settle whether a straddling file is truncated (M4)~~ settled by pinned source evidence; a real session is still part of #1.
 6. **R6. Readability.** Reformat `core.mjs`, `ui.mjs` and `browser-smoke.py` in a no-behavior-change PR. Extract a per-agent rule table only when a fourth agent is needed.
 7. **R7. Validation gate (#1).** One real dogfooding session on a trusted project with two agents, recording only redacted observations. This matters more than any new feature, including #15 and #16.
 8. **R8. Minor:**
@@ -172,7 +172,7 @@ They were captured before the focus fix, which does not change the visuals.
 ## 8. Remaining uncertainties
 
 - Whether predictions match real sessions for any agent version. No live agent was run.
-- Codex: truncation versus stopping at the byte limit, how global `~/.codex` files and fallback filenames interact with the budget, and blank-line separators.
+- Codex: the pinned source (commit `ec29bc2`, see RULES.md) settles truncation, separators and the global file for that revision. Still unverified: the Codex version a user actually runs, configured fallback filenames and root markers, and project trust.
 - Claude: whether nested `pkg/.claude/rules/` directories are discovered, kept Conditional here. Also how the `managed-only` mode, user-level `~/.claude` files and plugin-version differences affect results.
 - Cursor: the docs redirected to a different product at the time of the earlier review (RULES.md). The Cursor lens is the least verified.
 - Several sources cited in issues #8–#16 (arXiv IDs, community issues, blog posts) were not independently verified in this review. Only the Claude memory and Codex AGENTS.md docs were re-read.
@@ -185,3 +185,7 @@ They were captured before the focus fix, which does not change the visuals.
 3. Next PRs, in order: R2 + R3 + R4 (UX, with before/after screenshots), then R6 (format only), then R5 (rule fidelity with fixtures).
 4. Run the #1 real-project validation, then the #5 release gate: license, name check and a history scan for private data. The repository stays private until the owner decides.
 5. Revisit #15 and #16 only after #1 has produced evidence.
+
+## Follow-up — 2026-12-11 (after architecture review)
+
+The lead architect's review on PR #18 pointed to the Codex source. Reading `agents_md.rs` at commit `ec29bc2` confirmed truncation (M4 resolved). It also showed one thing the earlier review missed: Codex selects one file per directory **by existence**, so an existing empty `AGENTS.override.md` shadows `AGENTS.md`. The current rule and its test assume the opposite. The owner approved the correction as task T4. Approved follow-up order: T1–T3 (evidence, golden tests, formatting only), T4–T5 (rule correctness), T6+T10 (status vocabulary and audit schema 2), T7–T8 (narrow-screen inspector and first-use layout). The v0.2 integration candidate and the public release are separate milestones.
