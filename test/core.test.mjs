@@ -164,13 +164,13 @@ test('Claude rules: unscoped only when front matter is absent or reliably has no
   'No front matter.',
   '---\ndescription: Style rules\n---\nUse tabs.',
   '---\ndescription: >\n  Applies to all paths in the repo\n---\nx',
-  '﻿---\r\ndescription: CRLF and BOM\r\n---\r\nx'
+  '\uFEFF---\r\ndescription: CRLF and BOM\r\n---\r\nx'
  ])assert.equal(status(text),'Expected',JSON.stringify(text));
  for(const text of [
   '---\npaths:\n  - "src/api/**"\n---\nx',
   '---\npaths: src/**\n---\nx',
   '---\r\npaths: src/**\r\n---\r\nx',
-  '﻿---\npaths: src/**\n---\nx'
+  '\uFEFF---\npaths: src/**\n---\nx'
  ])assert.equal(status(text),'Conditional',JSON.stringify(text));
 });
 test('Claude rules: unsupported or ambiguous front matter is Unknown, never unconditional',()=>{
