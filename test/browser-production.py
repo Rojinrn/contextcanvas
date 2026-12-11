@@ -12,7 +12,7 @@ slow CI machines, not performance claims.
 Run: python test/browser-production.py   (set CONTEXTCANVAS_PERF_OUT=file.json to keep the numbers)
 """
 from playwright.sync_api import sync_playwright, expect
-import json, os, statistics, sys, tempfile, time
+import json, os, statistics, subprocess, sys, tempfile, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -434,6 +434,66 @@ def scenario_contrast(browser):
     results['contrast'] = found
 
 
+BYTE_FIXTURE = {
+    'AGENTS.md': b'\xef\xbb\xbf# Guide\nRun tests.\n',
+    'src/AGENTS.override.md': b'\xef\xbb\xbf',
+    'docs/unicode.md': 'Grüße — 日本 🙂\n'.encode(),
+    'docs/invalid.md': b'Hello \xf0\x90\x80World \xc3\x28\xff',
+}
+
+
+def readouts(page):
+    """Size facts and text of every file, read from the UI."""
+    out = {}
+    for path in sorted(BYTE_FIXTURE):
+        page.locator(f'#options [data-path="{path}"]').click()
+        out[path] = (page.locator('#inspector .facts').inner_text(), page.locator('#inspector pre').inner_text())
+    return out
+
+
+def scenario_bytes(browser):
+    """T9: folder and CLI imports show the same text and sizes; snapshot sizes are untrusted."""
+    folder = tmp_dir / 'bytes'
+    for path, data in BYTE_FIXTURE.items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_bytes(data)
+    snapshot = tmp_dir / 'bytes.json'
+    subprocess.run(['node', str(root / 'scan.mjs'), str(folder), str(snapshot)], check=True, capture_output=True)
+    page = page_for(browser, viewport={'width': 1440, 'height': 1000})
+    page.locator('#folder').set_input_files(str(folder))
+    expect(page.locator(ALL)).to_have_text('4')
+    from_folder = readouts(page)
+    import_snapshot(page, snapshot, 4)
+    from_cli = readouts(page)
+    assert from_folder == from_cli, (from_folder, from_cli)
+    assert '25 B on disk' not in from_cli['AGENTS.md'][0] and '22 B on disk' in from_cli['AGENTS.md'][0]
+    assert '18 B on disk' in from_cli['docs/invalid.md'][0] and '22 B as decoded text' in from_cli['docs/invalid.md'][0]
+    assert '\ufffd' in from_cli['docs/invalid.md'][1]
+    # A BOM-only override is not empty to Codex: Expected, 3 bytes, and it shadows nothing else here.
+    set_scope(page, 'src')
+    page.locator('#agents input[value="Codex"]').check()
+    expect(page.locator('#chain-track')).to_contain_text('AGENTS.override.md')
+    expect(page.locator('#budget-content')).to_contain_text('In the chain 25 B')
+    # Legacy snapshot without sizes: loads, measured as decoded text.
+    legacy = tmp_dir / 'legacy.json'
+    legacy.write_text(json.dumps({'schema': 1, 'project': 'Legacy', 'files': [{'path': 'AGENTS.md', 'text': '\ufeffGuide'}]}))
+    import_snapshot(page, legacy, 1)
+    expect(page.locator('#inspector .facts')).to_contain_text('8 B of decoded text')
+    # Untrusted sizes: each malformed value rejects the snapshot and keeps the current inventory.
+    for bad in ['8', -1, 1.5, None, 300000, 9, 7, True]:
+        path = tmp_dir / 'bad.json'
+        path.write_text(json.dumps({'schema': 1, 'project': 'Bad', 'files': [{'path': 'AGENTS.md', 'text': '\ufeffGuide', 'bytes': bad}]}))
+        page.locator('#snapshot').set_input_files(str(path))
+        expect(page.locator('#error')).to_have_text('Invalid snapshot')
+        expect(page.locator('#project')).to_have_text('Legacy')
+    # A zero limit with files says nothing fits.
+    page.locator('#budget-limit').fill('0')
+    page.locator('#budget-limit').press('Tab')
+    expect(page.locator('#budget-content')).to_contain_text('Limit 0 B: no instruction bytes fit')
+    results['bytes'] = {k: v[0].replace('\n', ' ') for k, v in from_cli.items()}
+    clean_exit(page)
+
+
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'), args=['--no-sandbox'])
@@ -446,10 +506,11 @@ def main():
         scenario_hostile(browser)
         scenario_fonts_dark_motion(browser)
         scenario_contrast(browser)
+        scenario_bytes(browser)
         browser.close()
     if os.environ.get('CONTEXTCANVAS_PERF_OUT'):
         Path(os.environ['CONTEXTCANVAS_PERF_OUT']).write_text(json.dumps(results, indent=2))
-    print('PASS: 11/100/500-file spectrum, timings, keyboard paging, search, filters, deep scope, budget, overflow 320-1440, folder import, Claude modes, phone at 500, empty and zero limit, starter drafts, audit privacy, hostile names and content, fallback fonts, dark mode, reduced motion, contrast; no errors, dialogs, network requests or URL changes')
+    print('PASS: 11/100/500-file spectrum, timings, keyboard paging, search, filters, deep scope, budget, overflow 320-1440, folder import, Claude modes, phone at 500, empty and zero limit, starter drafts, audit privacy, hostile names and content, fallback fonts, dark mode, reduced motion, contrast, folder and CLI byte consistency, untrusted snapshot sizes; no errors, dialogs, network requests or URL changes')
 
 
 if __name__ == '__main__':

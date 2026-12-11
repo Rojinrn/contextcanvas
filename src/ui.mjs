@@ -58,7 +58,7 @@ let model = null;                 // analyze() output for the current inputs
 let ordered = [];                 // artifacts in display order
 let flagged = new Set();          // paths named by a finding
 let artifactByPath = new Map();
-let sizes = new Map();            // UTF-8 bytes of the decoded text, per path
+let sizes = new Map();            // raw bytes where measured, else UTF-8 bytes of the decoded text, per path
 let maxBytes = 1;
 let budgetCache = new Map();      // contextBudget() per agent and limit, for the current model
 let visible = [];                 // ordered, after the filters
@@ -108,8 +108,7 @@ function analyzeNow() {
   ordered = displayOrder(model.artifacts);
   flagged = flaggedPaths(model);
   artifactByPath = new Map(model.artifacts.map(a => [a.path, a]));
-  const encoder = new TextEncoder();
-  sizes = new Map(model.artifacts.map(a => [a.path, encoder.encode(a.text).length]));
+  sizes = new Map(model.artifacts.map(a => [a.path, a.rawBytes ?? utf8Length(a.text)]));
   maxBytes = Math.max(1, ...sizes.values());
   budgetCache = new Map();
   // Working-directory suggestions: folders that hold recognized files, without hidden folders.
@@ -449,7 +448,16 @@ function fitSentence(entry) {
   const limit = formatBytes(ui.limit);
   if (entry.fit === 'Fits') return `Fits within the assumed ${limit} limit.`;
   if (entry.fit === 'Beyond limit') return `Beyond the assumed ${limit} limit: none of its ${exactBytes(entry.bytes)} would be read.`;
-  return `Partly within the assumed ${limit} limit: ${exactBytes(entry.within)} of ${exactBytes(entry.bytes)} read; the rest is cut.`;
+  return `Partly within the assumed ${limit} limit: ${exactBytes(entry.within)} of ${exactBytes(entry.bytes)} read; the rest is cut.`
+    + (entry.cutsCharacter ? ' The cut falls inside a multi-byte character, which Codex would decode as U+FFFD.' : '');
+}
+
+// Which bytes a size is: measured on disk (folder import, CLI snapshot) or the decoded text re-encoded.
+function sizeFacts(a) {
+  const text = utf8Length(a.text);
+  if (a.rawBytes === null) return `<span class="size"><b>${esc(exactBytes(text))}</b> of decoded text</span>`;
+  return `<span class="size"><b>${esc(exactBytes(a.rawBytes))}</b> on disk</span>`
+    + (text !== a.rawBytes ? `<span class="size"><b>${esc(exactBytes(text))}</b> as decoded text</span>` : '');
 }
 
 function renderInspector() {
@@ -500,7 +508,7 @@ function renderInspector() {
 
   box.innerHTML = `<p class="path">${esc(dir ? dir + '/' : 'project root')}</p>`
     + `<h2 class="name" id="inspector-name" tabindex="-1">${esc(fileName(a.path))}</h2>`
-    + `<p class="facts"><span>${esc(a.kind)}</span><span title="UTF-8 bytes of the decoded text"><b>${esc(exactBytes(sizes.get(a.path)))}</b></span>`
+    + `<p class="facts"><span>${esc(a.kind)}</span>${sizeFacts(a)}`
     + (position >= 0 ? `<span>File <b>${position + 1}</b> of <b>${visible.length}</b> shown</span>` : '') + '</p>'
     + alerts
     + `<ul class="verdicts" aria-label="Predictions for each agent">${verdicts}</ul>`
@@ -599,10 +607,10 @@ function renderBudget() {
       + `<span>Read within the limit <b>${esc(exactBytes(c.within))}</b></span>`
       + `<span${c.beyond ? ' class="over"' : ''}>Cut off <b>${esc(exactBytes(c.beyond))}</b></span>`
       + `<span>${esc(share.label)} <b>${esc(share.value)}</b></span></p>`
-      + '<p class="hint">Codex reads project instructions up to this many bytes and cuts the rest (pinned source). Your Codex configuration may use a different limit. Sizes are UTF-8 bytes of the decoded text, not raw file bytes or tokens.</p>';
+      + '<p class="hint">Codex reads project instructions up to this many bytes and cuts the rest (pinned source). Your Codex configuration may use a different limit. Sizes are raw file bytes where they were measured (folder import, CLI snapshot) and otherwise UTF-8 bytes of the decoded text (demo, older snapshots). Neither is a token count or a measured session.</p>';
   } else {
     html = `<p class="budget-line"><span>Predicted to load <b>${esc(exactBytes(budget.totals.Expected))}</b></span></p>`
-      + `<p class="hint">No byte limit is modeled for ${esc(ui.agent)}. Sizes are UTF-8 bytes of the decoded text, not raw file bytes or tokens.</p>`;
+      + `<p class="hint">No byte limit is modeled for ${esc(ui.agent)}. Sizes are raw file bytes where they were measured (folder import, CLI snapshot) and otherwise UTF-8 bytes of the decoded text (demo, older snapshots). Neither is a token count or a measured session.</p>`;
   }
   $('budget-content').innerHTML = html;
 
@@ -611,7 +619,7 @@ function renderBudget() {
     + STATUSES.map(s => `<div class="size-row">${glyphIcon(s)}<span>${esc(s)}</span>`
       + `<span class="bar"><i style="width:${total ? budget.totals[s] / total * 100 : 0}%"></i></span><span class="b">${esc(formatBytes(budget.totals[s]))}</span></div>`).join('')
     + '</div>'
-    + `<p class="fine">${esc(exactBytes(total))} of recognized text for ${esc(ui.agent)}, by predicted status. Search and filters do not change these totals. Full skill text is counted under its status, not its actual discovery payload.</p>`
+    + `<p class="fine">${esc(exactBytes(total))} in recognized files for ${esc(ui.agent)}, by predicted status. Search and filters do not change these totals. Full skill text is counted under its status, not its actual discovery payload.</p>`
     + `<h3>Largest files</h3><ul class="largest">`
     + (budget.ranked.slice(0, 8).map(r => `<li>${contextLink(r.path)}<span class="b">${esc(formatBytes(r.bytes))} · ${esc(r.status)}</span></li>`).join('') || '<li class="empty-note">No recognized files.</li>')
     + '</ul>';
