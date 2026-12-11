@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ContextCanvas · B.2 Context Instrument prototype</title>
+<link rel="icon" href="icons/b2-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="b2.css">
+<script>
+  // Apply the appearance before first paint: ?theme=light|dark, else the system preference.
+  (function () {
+    var theme = new URLSearchParams(location.search).get('theme');
+    if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+  })();
+</script>
+</head>
+<body>
+<a class="skip-link" href="#spectrum">Skip to the context spectrum</a>
+
+<div class="hero-copy" aria-hidden="true">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#mark"/></svg>ContextCanvas</div>
+  <h1>See which files your coding agent is predicted to load, and why.</h1>
+  <p>One spectrum for Codex, Claude Code and Cursor: every instruction, rule and skill, with the documented rule behind each reading.</p>
+  <p class="fine">Synthetic example. Static predictions, not session records.</p>
+</div>
+
+<header class="bar">
+  <h1 class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#mark"/></svg>ContextCanvas</h1>
+  <div class="field-inline">
+    <label for="scope">Working directory</label>
+    <select id="scope"></select>
+  </div>
+  <div class="field-inline">
+    <label for="inventory">Test inventory</label>
+    <select id="inventory">
+      <option value="demo">Synthetic demo, 11 files</option>
+      <option value="100">Synthetic monorepo, 100 files</option>
+      <option value="500">Synthetic monorepo, 500 files</option>
+      <option value="empty">Empty folder</option>
+    </select>
+  </div>
+  <button class="button" type="button" aria-disabled="true" title="Prototype: synthetic data only">Open folder</button>
+  <button class="button" type="button" id="export">Export audit</button>
+</header>
+<p class="premise" id="premise"></p>
+
+<fieldset class="agent-switch" id="agent-switch">
+  <legend class="visually-hidden">Agent</legend>
+</fieldset>
+
+<main class="bench">
+  <div class="instrument sheet">
+  <section class="spectrum" id="spectrum" aria-labelledby="spectrum-title">
+    <div class="section-head">
+      <h2 id="spectrum-title">Context spectrum</h2>
+      <p class="summary" id="summary"></p>
+    </div>
+
+    <div class="empty-state" id="empty-state" hidden>
+      <p class="empty-title">No context files in this folder</p>
+      <p>ContextCanvas reads AGENTS.md, CLAUDE.md, Claude and Cursor rules, skills and the docs folder. None were found here, so no agent has anything to load from this project.</p>
+      <p class="empty-actions">
+        <button class="button" type="button" data-action="load-demo">Explore the synthetic demo</button>
+        <button class="button" type="button" aria-disabled="true" title="Prototype: synthetic data only">Open another folder</button>
+      </p>
+    </div>
+
+    <div class="filters">
+      <fieldset class="segmented" id="filters">
+        <legend>Show</legend>
+      </fieldset>
+      <label class="visually-hidden" for="query">Filter by path</label>
+      <input type="search" id="query" placeholder="Filter by path" autocomplete="off" spellcheck="false">
+    </div>
+
+    <div class="overview" id="overview" hidden>
+      <svg id="overview-svg" aria-hidden="true"></svg>
+      <div class="caption"><span id="overview-range"></span><span>Click or drag to move the window</span></div>
+    </div>
+
+    <div class="plot">
+      <fieldset class="agents" id="agents">
+        <legend>Agent</legend>
+      </fieldset>
+      <div class="field" id="field">
+        <div class="bands" id="bands" aria-hidden="true"></div>
+        <svg class="lines" id="lines" aria-hidden="true"></svg>
+        <div class="options" id="options" role="listbox" tabindex="0" aria-label="Files in the spectrum"></div>
+        <div class="labels" id="labels" aria-hidden="true"></div>
+      </div>
+    </div>
+    <p class="hint">Each column is a file and each row an agent. Use the left and right arrow keys to move the probe between files, and up and down to change the agent.</p>
+
+    <div class="list" id="list"></div>
+
+    <dl class="key" id="key"></dl>
+  </section>
+
+  <section class="chain" id="chain" aria-labelledby="chain-title"></section>
+  </div>
+
+  <aside class="readout sheet" id="readout" aria-labelledby="readout-name" tabindex="-1"></aside>
+
+  <div class="notes">
+    <section class="findings" id="findings" aria-labelledby="findings-title"></section>
+    <section class="doctor" id="doctor" aria-labelledby="doctor-title"></section>
+  </div>
+</main>
+
+<p class="visually-hidden" id="announce" aria-live="polite"></p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mark" viewBox="0 0 32 32">
+      <rect width="32" height="32" rx="6.5" style="fill: var(--ink)"/>
+      <rect x="5" y="7" width="4" height="18" style="fill: var(--sheet)"/>
+      <rect x="11.5" y="7" width="1.6" height="18" style="fill: var(--sheet)"/>
+      <rect x="15.6" y="7.6" width="3" height="16.8" style="fill: none; stroke: var(--sheet)" stroke-width="1.2" stroke-dasharray="2.1 1.7"/>
+      <rect x="23.4" y="7" width="2.2" height="18" style="fill: var(--probe-line)"/>
+      <path d="M21.6 3.6h5.8l-2.9 3.1zM21.6 28.4h5.8l-2.9-3.1z" style="fill: var(--probe-line)"/>
+    </symbol>
+    <pattern id="stripes" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect class="stripe-b" width="6" height="6"/>
+      <rect class="stripe-a" width="3" height="6"/>
+    </pattern>
+  </defs>
+</svg>
+
+<script src="data/inventory-demo.js"></script>
+<script src="b2.js"></script>
+</body>
+</html>
