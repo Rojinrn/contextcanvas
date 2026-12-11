@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Context Instrument · ContextCanvas direction B (prototype)</title>
+<style>
+/* Tokens name the instrument: enamel faceplate, engraving, display window, lit trace, probe, warning flag. */
+:root{
+  --faceplate:#d7d9d3; --plate-edge:#bfc2bb; --engrave:#25282b; --engrave-soft:#585e63;
+  --window:#1a1d20; --window-edge:#0e1012; --trace:#f1efe6; --trace-dim:#8b939b; --probe:#f0a43a;
+  --flag-red:#c4321d; --flag-white:#f4f1ea; --focus:#0b57d0;
+  --din:"DIN Alternate","Bahnschrift","D-DIN","DIN 2014","Arial Narrow",sans-serif;
+  --din-cond:"DIN Condensed","Bahnschrift SemiCondensed","Arial Narrow",sans-serif;
+  --mono:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not(.light){--faceplate:#2a2d31;--plate-edge:#3b3f45;--engrave:#e3e5e1;--engrave-soft:#a3aab0;--window:#121416;--window-edge:#08090a;--focus:#8ab4f8;color-scheme:dark}}
+:root.dark{--faceplate:#2a2d31;--plate-edge:#3b3f45;--engrave:#e3e5e1;--engrave-soft:#a3aab0;--window:#121416;--window-edge:#08090a;--focus:#8ab4f8;color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-size-adjust:100%}
+body{margin:0;touch-action:manipulation;background:var(--faceplate);color:var(--engrave);font:15px/1.45 var(--din);font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+a{color:inherit;text-underline-offset:3px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Engraved structure: grooves divide the plate; no cards, no shadows. */
+.plate{display:grid;grid-template-columns:240px minmax(0,1fr) 400px;grid-template-rows:auto auto 1fr;min-height:100vh}
+.nameplate{grid-column:1/-1;display:flex;align-items:center;gap:26px;padding:14px 24px;border-bottom:2px groove var(--plate-edge)}
+.brand{display:flex;align-items:center;gap:10px;font:700 19px/1 var(--din);letter-spacing:-.01em}
+.designation{font:15px/1.2 var(--din-cond);color:var(--engrave-soft);letter-spacing:.02em}
+.designation b{color:var(--engrave);font-weight:400}
+.nameplate .spacer{flex:1}
+.knob{min-height:40px;padding:0 14px;border:1px solid var(--engrave-soft);border-radius:3px;background:transparent;cursor:pointer}
+.knob:disabled{opacity:.55;cursor:not-allowed}
+.engraved{margin:0 0 8px;font:600 13px/1 var(--din-cond);letter-spacing:.06em;color:var(--engrave-soft)}
+
+/* Selector: the rotary agent switch and the scope ladder. */
+.selector{grid-row:2/4;padding:20px 24px;border-right:2px groove var(--plate-edge)}
+.positions{display:grid;gap:2px;margin:0 0 26px;padding:0;list-style:none}
+.positions button{width:100%;min-height:40px;display:flex;align-items:center;gap:10px;padding:0 10px;border:0;border-radius:3px;background:transparent;text-align:left;cursor:pointer}
+.positions button[aria-checked=true]{background:var(--window);color:var(--trace)}
+.positions .led{width:9px;height:9px;border-radius:50%;border:1.5px solid currentColor}
+.positions button[aria-checked=true] .led{background:var(--probe);border-color:var(--probe)}
+.ladder{list-style:none;margin:0;padding:0;position:relative}
+.ladder::before{content:"";position:absolute;left:13px;top:18px;bottom:18px;width:2px;background:var(--engrave-soft)}
+.ladder button{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 6px;border:0;background:transparent;font:14px var(--mono);cursor:pointer;text-align:left}
+.ladder .detent{width:16px;height:16px;border-radius:50%;background:var(--faceplate);border:2px solid var(--engrave-soft);flex:none}
+.ladder button[aria-checked=true] .detent{background:var(--probe);border-color:var(--engrave)}
+.ladder button[aria-checked=true]{font-weight:700}
+.hint{font-size:13px;color:var(--engrave-soft);margin:10px 0 0;max-width:28ch}
+
+/* Display windows: the only dark surfaces; they hold measurements. */
+.bench{grid-row:2/4;padding:20px 24px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-content:start}
+.window{background:var(--window);color:var(--trace);border:3px solid var(--window-edge);border-radius:4px;padding:14px 16px}
+.window-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 10px;font:13px var(--din-cond);letter-spacing:.06em;color:var(--trace-dim)}
+.window-title strong{color:var(--trace);font:600 15px var(--din);letter-spacing:0}
+#chain svg,#spectrum svg{display:block;width:100%;height:auto}
+.chain-list{display:none;margin:0;padding:0 0 0 18px;font:13px/1.5 var(--mono)}
+.chain-caption{margin:8px 0 0;font-size:13px;color:var(--trace-dim);max-width:80ch}
+.chain-caption b{color:var(--trace);font-weight:400}
+.spec-line{cursor:pointer}
+.spec-line:focus{outline:none}
+.spec-line:focus-visible{stroke:var(--focus);stroke-width:2}
+
+/* Readout: the evidence for the probed file across all three agents. */
+.readout{grid-row:2/4;padding:20px 24px;border-left:2px groove var(--plate-edge);min-width:0}
+.r-path{margin:0;font:13px var(--mono);color:var(--engrave-soft);overflow-wrap:anywhere}
+.r-name{margin:2px 0 6px;font:700 28px/1.1 var(--din);letter-spacing:-.015em;overflow-wrap:anywhere}
+.r-meta{display:flex;gap:18px;margin:0 0 14px;font-size:14px;color:var(--engrave-soft)}
+.r-meta b{color:var(--engrave);font-weight:400}
+.verdicts{list-style:none;margin:0;padding:0;border-top:1px solid var(--plate-edge)}
+.verdicts li{padding:12px 0;border-bottom:1px solid var(--plate-edge)}
+.verdicts .head{display:flex;align-items:center;gap:10px}
+.verdicts .agent{flex:1}
+.verdicts .st{font-weight:700}
+.verdicts li.now{background:linear-gradient(90deg,color-mix(in srgb,var(--probe) 22%,transparent),transparent 70%);margin:0 -24px;padding:12px 24px}
+.verdicts p{margin:6px 0 0;font-size:14px;max-width:44ch;text-wrap:pretty}
+.verdicts .src{font-size:12.5px;color:var(--engrave-soft)}
+.gl{flex:none;display:block;border-radius:2px}
+.evidence{margin:16px 0 0}
+.evidence ul{margin:0;padding:0;list-style:none;font-size:14px}
+.evidence li{padding:3px 0}
+:is(.readout,.vreadout) pre{margin:8px 0 0;padding:12px;background:var(--window);color:var(--trace);border-radius:3px;font:12.5px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Lower bench: deviation log and calibration note. */
+.lower{display:grid;grid-template-columns:1.5fr 1fr;gap:24px}
+.log{list-style:none;margin:0;padding:0;font-size:14px}
+.log li{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--plate-edge)}
+.log code{font:12.5px var(--mono);color:var(--engrave-soft)}
+.log button{all:unset;cursor:pointer;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.log button:focus-visible{outline:2px solid var(--focus)}
+.log p{margin:2px 0 0;max-width:62ch}
+.key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px;margin:12px 0 0;padding:0;list-style:none;font-size:13px}
+.key li{display:flex;gap:8px;align-items:center}
+.key .gl{background:var(--window);padding:2px}
+.cal p{margin:0;font-size:14px;max-width:46ch}
+
+/* Vertical spectrum for narrow screens: one row per file, three agent lanes. */
+#vspec{display:none}
+.vrow{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,40px);align-items:center;gap:0;width:100%;min-height:48px;padding:0 4px 0 10px;border:0;border-bottom:1px solid #2b3035;background:transparent;color:var(--trace);text-align:left;cursor:pointer}
+.vrow[aria-expanded=true]{box-shadow:inset 3px 0 var(--probe);background:#23282d}
+.vrow .nm{font:13px var(--mono);overflow-wrap:anywhere;padding:6px 6px 6px 0}
+.vrow .lane{display:grid;place-items:center;height:100%}
+.vrow .lane.now{background:#262b30}
+.vhead{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,40px);font:12px var(--din-cond);color:var(--trace-dim);padding:0 4px 6px 10px;letter-spacing:.04em}
+.vhead span{text-align:center}
+.vreadout{padding:12px 10px 16px;background:var(--faceplate);color:var(--engrave)}
+.vreadout .verdicts li.now{margin:0 -10px;padding:12px 10px}
+
+@media (max-width:1180px){.plate{grid-template-columns:220px minmax(0,1fr)}.readout{grid-column:1/-1;grid-row:auto;border-left:0;border-top:2px groove var(--plate-edge)}}
+@media (max-width:760px){
+  .plate{display:block}
+  .nameplate{flex-wrap:wrap;gap:6px 16px;padding:12px 16px}.nameplate .spacer,.nameplate .knob{display:none}
+  .selector{padding:12px 16px;border-right:0;border-bottom:2px groove var(--plate-edge);display:grid;grid-template-columns:1fr;gap:10px}
+
+  .positions{grid-template-columns:repeat(3,1fr);margin:0}.positions button{justify-content:center;padding:0 4px;text-align:center;font-size:14px}.positions .led{display:none}
+  .ladder{display:flex}.ladder::before{left:18px;right:18px;top:19px;bottom:auto;width:auto;height:2px}
+  .ladder li{flex:1}.ladder button{flex-direction:column;gap:4px;font-size:12px;min-height:56px;justify-content:center}
+  .hint{display:none}
+  .bench{padding:14px 12px}
+  .window{padding:12px 8px}
+  #spectrum svg,#chain svg{display:none}#vspec,.chain-list{display:block}
+  .readout{display:none}
+  .lower{grid-template-columns:1fr}
+}
+
+/* README hero frame (?frame=hero), 1280×640. */
+body.hero{width:1280px;height:640px;overflow:hidden}
+body.hero .plate{grid-template-columns:420px 1fr;min-height:0;height:640px}
+body.hero .nameplate,body.hero .selector,body.hero .readout,body.hero .lower,body.hero #chain-wrap{display:none}
+.hero-copy{display:none}
+body.hero .hero-copy{display:block;grid-column:1;grid-row:1/4;padding:64px 20px 0 56px}
+body.hero .bench{grid-column:2;grid-row:1/4;padding:112px 48px 0 0}
+.hero-copy h1{margin:20px 0 16px;font:700 44px/1.05 var(--din);letter-spacing:-.025em;text-wrap:balance}
+.hero-copy p{margin:0 0 12px;font-size:17px;max-width:34ch}
+.hero-copy .small{font-size:14px;color:var(--engrave-soft)}
+</style>
+</head>
+<body>
+<div class="plate">
+  <header class="nameplate">
+    <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="3" fill="var(--window)"/><path d="M6 19V8M10 19V5M14 19v-6M18 19V10" stroke="var(--trace)" stroke-width="2"/><path d="M20.5 4v16" stroke="var(--probe)" stroke-width="1.5"/></svg>ContextCanvas</div>
+    <div class="designation">Static context instrument. Mode <b>prediction</b>. Input <b>synthetic demo</b></div>
+    <div class="spacer"></div>
+    <button class="knob" disabled title="Prototype: the synthetic demo only">Open folder</button>
+    <button class="knob" id="export">Export audit</button>
+  </header>
+
+  <section class="selector" aria-label="Selector">
+    <p class="engraved" id="agent-label">Agent</p>
+    <ul class="positions" role="radiogroup" aria-labelledby="agent-label" id="positions"></ul>
+    <p class="engraved" id="scope-label">Working directory</p>
+    <ul class="ladder" role="radiogroup" aria-labelledby="scope-label" id="ladder"></ul>
+    <p class="hint">The probe follows the file you select. Use the arrow keys on the spectrum to move it.</p>
+  </section>
+
+  <main class="bench">
+    <div class="hero-copy-holder"></div>
+    <section class="window" id="chain-wrap" aria-labelledby="chain-title">
+      <p class="window-title" id="chain-title"><span>Instruction chain</span><strong id="chain-head"></strong></p>
+      <div id="chain"></div>
+    </section>
+    <section class="window" aria-labelledby="spec-title">
+      <p class="window-title" id="spec-title"><span>Context spectrum: every file, every agent</span><strong id="spec-head"></strong></p>
+      <div id="spectrum"></div>
+      <div id="vspec"></div>
+    </section>
+    <div class="lower">
+      <section aria-labelledby="log-title"><p class="engraved" id="log-title">Findings</p><ol class="log" id="log"></ol></section>
+      <section class="cal" aria-labelledby="cal-title"><p class="engraved" id="cal-title">Context Doctor</p><div id="cal"></div>
+        <p class="engraved" style="margin-top:16px">Status key</p><ul class="key" id="key"></ul></section>
+    </div>
+  </main>
+
+  <aside class="readout" id="readout" aria-label="Probe readout" aria-live="polite"></aside>
+  <div class="hero-copy">
+    <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="3" fill="var(--window)"/><path d="M6 19V8M10 19V5M14 19v-6M18 19V10" stroke="var(--trace)" stroke-width="2"/><path d="M20.5 4v16" stroke="var(--probe)" stroke-width="1.5"/></svg>ContextCanvas</div>
+    <h1>Measure the context your coding agent is predicted to load.</h1>
+    <p>One spectrum for Codex, Claude Code and Cursor: every AGENTS.md, CLAUDE.md, rule and skill, with the documented rule behind each reading.</p>
+    <p class="small">Synthetic demo shown. Static predictions, not session telemetry.</p>
+  </div>
+</div>
+
+<script src="scenario.js"></script>
+<script src="proto.js"></script>
+<script>
+const {S, params, STATUS_HELP, esc, dir, base, bytes, host, scope, file, refsFrom, refsTo, notes, exportAudit} = CC;
+if (params.get('theme')) document.documentElement.classList.add(params.get('theme'));
+if (params.get('frame') === 'hero') document.body.classList.add('hero');
+const state = {agent: params.get('agent') || 'Codex', scope: params.get('scope') || 'src/ui', probe: params.get('file') || 'src/ui/AGENTS.md', open: null};
+const SHORT = {'Codex': 'Codex', 'Claude Code': 'Claude', 'Cursor rules': 'Cursor'};
+const ORDER = ['', 'docs', 'src', 'src/ui', '.agents/skills/release', '.claude/skills/review', '.cursor/rules'];
+const files = () => scope(state.scope).files.slice().sort((a, b) => ORDER.indexOf(dir(a.path)) - ORDER.indexOf(dir(b.path)) || a.path.localeCompare(b.path));
+
+// One glyph per status, drawn as a trace inside a dark window. Shape, not color, carries the meaning.
+function glyph(status, w, h, x = 0, y = 0, lw = 4) {
+  const cx = x + w / 2, top = y + 2, bot = y + h - 2, T = 'var(--trace)', D = 'var(--trace-dim)';
+  switch (status) {
+    case 'Expected': return `<rect x="${cx - lw / 2}" y="${top}" width="${lw}" height="${bot - top}" fill="${T}"/>`;
+    case 'Conditional': return `<rect x="${cx - lw / 2}" y="${(top + bot) / 2}" width="${lw}" height="${(bot - top) / 2}" fill="${T}"/><rect x="${cx - lw / 2}" y="${top}" width="${lw}" height="${(bot - top) / 2}" fill="none" stroke="${D}" stroke-dasharray="2 2"/>`;
+    case 'On demand': return `<rect x="${cx - lw / 2 - .5}" y="${top + .5}" width="${lw + 1}" height="${bot - top - 1}" fill="none" stroke="${T}" stroke-width="1.2"/>`;
+    case 'Skipped': return `<rect x="${cx - lw / 2}" y="${top}" width="${lw}" height="${bot - top}" fill="${D}"/><path d="M${cx - 5} ${top + 3}l10 10M${cx + 5} ${top + 3}l-10 10" stroke="${T}" stroke-width="1.6"/>`;
+    case 'Unknown': return `<rect x="${cx - 5}" y="${top}" width="10" height="${bot - top}" fill="url(#flag)"/>`;
+    default: return `<rect x="${cx - lw / 2}" y="${bot - 3}" width="${lw}" height="3" fill="${D}"/>`;
+  }
+}
+const FLAGDEF = `<defs><pattern id="flag" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--flag-white)"/><rect width="4" height="8" fill="var(--flag-red)"/></pattern></defs>`;
+const flagIcon = (s = 16) => `<svg class="gl" width="${s}" height="${s}" viewBox="0 0 16 16" aria-hidden="true">${FLAGDEF}<path d="M2 1v14" stroke="var(--engrave)" stroke-width="1.5"/><rect x="3" y="1.5" width="11" height="7" fill="url(#flag)" stroke="var(--flag-red)"/></svg>`;
+const mini = (status, w = 18, h = 22) => `<svg class="gl" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" style="background:var(--window)">${FLAGDEF}${glyph(status, w, h, 0, 0, 4)}</svg>`;
+
+function selector() {
+  document.getElementById('positions').innerHTML = S.agents.map(a => `<li><button role="radio" aria-checked="${a === state.agent}" tabindex="${a === state.agent ? 0 : -1}" data-agent="${esc(a)}"><span class="led"></span>${esc(a)}</button></li>`).join('');
+  document.getElementById('ladder').innerHTML = Object.keys(S.scopes).map(k => `<li><button role="radio" aria-checked="${k === state.scope}" tabindex="${k === state.scope ? 0 : -1}" data-scope="${esc(k)}"><span class="detent"></span>${esc(k === '.' ? 'project root' : k)}</button></li>`).join('');
+}
+
+// Instruction chain: one stage per directory in modeled order; skipped files hang below their stage as bypassed.
+function chain() {
+  const sc = scope(state.scope), agent = state.agent;
+  const relevant = sc.files.filter(f => f.links[agent].status === 'Expected' || (f.kind === 'Instructions' && f.links[agent].status === 'Skipped'));
+  const dirs = [...new Set(relevant.map(f => dir(f.path)))].sort((a, b) => (a ? a.split('/').length : 0) - (b ? b.split('/').length : 0) || ORDER.indexOf(a) - ORDER.indexOf(b));
+  const stages = dirs.map(d => ({d, lit: relevant.filter(f => dir(f.path) === d && f.links[agent].status === 'Expected'), skipped: relevant.filter(f => dir(f.path) === d && f.links[agent].status === 'Skipped')}));
+  const loaded = stages.flatMap(s => s.lit), total = loaded.reduce((s, f) => s + f.bytes, 0);
+  const W = 900, segW = f => Math.max(150, f.bytes * 1.1); let x = 16, out = FLAGDEF;
+  out += `<line x1="8" y1="44" x2="${agent === 'Codex' ? W - 116 : W - 10}" y2="44" stroke="var(--trace-dim)"/>`;
+  for (const st of stages) {
+    const width = Math.max(st.lit.reduce((s, f) => s + segW(f) + 10, -10), 160);
+    out += `<text x="${x}" y="16" fill="var(--trace-dim)" font-size="12" font-family="var(--mono)">${esc(st.d || 'root')}</text>`;
+    let sx = x;
+    for (const f of st.lit) { const w = segW(f), sel = f.path === state.probe;
+      out += `<rect x="${sx}" y="30" width="${w}" height="28" fill="var(--trace)"${sel ? ' stroke="var(--probe)" stroke-width="3"' : ''}/><text x="${sx}" y="76" fill="var(--trace)" font-size="13" font-family="var(--mono)">${esc(base(f.path))}</text><text x="${sx}" y="91" fill="var(--trace-dim)" font-size="12">${bytes(f.bytes)}</text>`;
+      sx += w + 10; }
+    st.skipped.forEach((f, i) => { const y = 102 + i * 34, sel = f.path === state.probe;
+      out += `<path d="M${x - 10} 44 V${y + 13} H${x + 18}" fill="none" stroke="var(--probe)" stroke-width="1.5" stroke-dasharray="3 3"/><rect x="${x + 18}" y="${y}" width="${Math.max(width - 18, 200)}" height="26" fill="none" stroke="${sel ? 'var(--probe)' : 'var(--trace-dim)'}" stroke-width="${sel ? 2 : 1}" stroke-dasharray="4 3"/><text x="${x + 28}" y="${y + 17}" fill="var(--probe)" font-size="13" font-family="var(--mono)">${esc(base(f.path))}  bypassed</text>`; });
+    x += width + 34;
+  }
+  const H = 102 + Math.max(0, ...stages.map(s => s.skipped.length)) * 34 + 6;
+  if (agent === 'Codex') out += `<path d="M${W - 108} 36l8 16M${W - 100} 36l8 16" stroke="var(--trace-dim)" stroke-width="1.5"/><line x1="${W - 56}" y1="22" x2="${W - 56}" y2="66" stroke="var(--probe)" stroke-width="2"/><text x="${W - 56}" y="84" fill="var(--probe)" font-size="12" text-anchor="middle">32 KiB</text><text x="${W - 56}" y="98" fill="var(--trace-dim)" font-size="11" text-anchor="middle">assumed limit</text>`;
+  const label = stages.map(s => `${s.d || 'root'}: ${s.lit.map(f => base(f.path) + ' ' + bytes(f.bytes)).join(', ') || 'nothing loaded'}${s.skipped.length ? '; bypassed ' + s.skipped.map(f => base(f.path)).join(', ') : ''}`);
+  document.getElementById('chain').innerHTML = `<svg viewBox="0 0 ${W} ${Math.max(H, 106)}" role="img" aria-label="${esc(agent)} instruction chain. ${esc(label.join('. '))}">${out}</svg>`
+    + `<ol class="chain-list">${label.map(l => `<li>${esc(l)}</li>`).join('')}</ol>`
+    + `<p class="chain-caption">${agent === 'Codex' ? 'Codex walks from the project root to the working directory and takes one file per directory. ' : 'Load order is not modeled for this agent; stages are shown by depth. '}Predicted load <b>${bytes(total)}</b> in ${loaded.length} file${loaded.length === 1 ? '' : 's'}.${agent === 'Codex' ? ' The scale break hides the distance to the assumed limit.' : ' No byte limit is modeled.'}</p>`;
+  document.getElementById('chain-head').textContent = `${agent} in ${state.scope === '.' ? 'project root' : state.scope}`;
+}
+
+// Spectrum: files along x, one strip per agent. The probe crosses all strips at the selected file.
+function spectrum() {
+  const fs = files(), agent = state.agent, n = fs.length, W = 900, left = 92, step = (W - left - 16) / n, rowH = 58, gap = 10;
+  const keyed = new Set(notes(state.scope, agent).filter(x => x.type === 'finding').map(x => x.path));
+  let out = FLAGDEF;
+  S.agents.forEach((a, r) => {
+    const y = 18 + r * (rowH + gap);
+    out += `<rect x="${left - 6}" y="${y}" width="${W - left - 4}" height="${rowH}" fill="${a === agent ? '#262b30' : 'none'}" stroke="${a === agent ? 'var(--probe)' : '#2b3035'}"/>`
+      + `<text x="${left - 14}" y="${y + rowH / 2 + 5}" text-anchor="end" fill="${a === agent ? 'var(--trace)' : 'var(--trace-dim)'}" font-size="14" font-weight="${a === agent ? 700 : 400}">${SHORT[a]}</text>`;
+    fs.forEach((f, i) => { const x = left + i * step; out += glyph(f.links[a].status, step, rowH, x, y + 6, Math.max(3, Math.min(9, Math.sqrt(f.bytes) * .7))); });
+  });
+  const groups = []; fs.forEach((f, i) => { const d = dir(f.path); if (!groups.length || groups.at(-1).d !== d) groups.push({d, from: i, to: i}); else groups.at(-1).to = i; });
+  const yb = 18 + 3 * (rowH + gap);
+  for (const g of groups) { const x1 = left + g.from * step + 6, x2 = left + (g.to + 1) * step - 6;
+    out += `<path d="M${x1} ${yb + 2}v6h${x2 - x1}v-6" fill="none" stroke="var(--trace-dim)"/><text x="${(x1 + x2) / 2}" y="${yb + 22}" text-anchor="middle" fill="var(--trace-dim)" font-size="11" font-family="var(--mono)">${esc(g.d.startsWith('.') ? g.d.split('/')[0] : g.d || 'root')}</text>`; }
+  fs.forEach((f, i) => { const x = left + i * step + step / 2;
+    out += `<text transform="translate(${x + 4} ${yb + 38}) rotate(-35)" text-anchor="end" fill="${f.path === state.probe ? 'var(--probe)' : 'var(--trace)'}" font-size="12" font-family="var(--mono)">${esc(base(f.path))}</text>`;
+    if (keyed.has(f.path)) out += `<path d="M${x - 8} 2v14" stroke="var(--trace)" stroke-width="1.2"/><rect x="${x - 7}" y="2" width="16" height="9" fill="url(#flag)"/>`;
+    out += `<rect class="spec-line" data-path="${esc(f.path)}" tabindex="${f.path === state.probe ? 0 : -1}" role="button" aria-label="${esc(f.path)}: ${S.agents.map(a => a + ' ' + f.links[a].status).join(', ')}" x="${x - step / 2}" y="4" width="${step}" height="${yb + 60}" fill="transparent"/>`; });
+  const pi = fs.findIndex(f => f.path === state.probe);
+  if (pi >= 0) { const x = left + pi * step + step / 2; out += `<line x1="${x}" y1="12" x2="${x}" y2="${yb}" stroke="var(--probe)" stroke-width="1.5" pointer-events="none"/><path d="M${x - 6} 2h12l-6 8z" fill="var(--probe)" pointer-events="none"/>`; }
+  document.getElementById('spectrum').innerHTML = `<svg viewBox="0 0 ${W} ${yb + 110}" role="group" aria-label="Context spectrum">${out}</svg>`;
+  document.getElementById('spec-head').textContent = `${fs.filter(f => f.links[agent].status === 'Expected').length} of ${n} lit for ${agent}`;
+
+  document.getElementById('vspec').innerHTML = `<div class="vhead" aria-hidden="true"><span style="text-align:left">File</span>${S.agents.map(a => `<span>${SHORT[a]}</span>`).join('')}</div>`
+    + fs.map(f => `<button class="vrow" data-path="${esc(f.path)}" aria-expanded="${state.open === f.path}" aria-label="${esc(f.path)}: ${S.agents.map(a => a + ' ' + f.links[a].status).join(', ')}"><span class="nm">${keyed.has(f.path) ? flagIcon(12) + ' ' : ''}${esc(f.path)}</span>${S.agents.map(a => `<span class="lane${a === agent ? ' now' : ''}">${mini(f.links[a].status, 16, 28)}</span>`).join('')}</button>`
+      + (state.open === f.path ? `<div class="vreadout" id="vr" tabindex="-1">${readoutHTML(f.path)}</div>` : '')).join('');
+}
+
+function readoutHTML(path) {
+  const f = file(state.scope, path); if (!f) return '';
+  const out = refsFrom(state.scope, path), inc = refsTo(state.scope, path);
+  return `<p class="r-path">${esc(dir(path) ? dir(path) + '/' : 'project root /')}</p><h2 class="r-name">${esc(base(path))}</h2>`
+    + `<p class="r-meta"><span>Kind <b>${esc(f.kind)}</b></span><span>Size <b>${bytes(f.bytes)}</b></span></p>`
+    + `<ul class="verdicts">${[state.agent, ...S.agents.filter(a => a !== state.agent)].map(a => { const l = f.links[a];
+      return `<li class="${a === state.agent ? 'now' : ''}"><div class="head">${mini(l.status)}<span class="agent">${esc(a)}</span><span class="st">${esc(l.status)}</span></div>`
+        + `<p>${esc(l.reason)}</p><p class="src">Rule: <a href="${esc(l.source)}" rel="noreferrer">${esc(host(l.source))}</a></p></li>`; }).join('')}</ul>`
+    + (out.length || inc.length ? `<div class="evidence"><p class="engraved">Connections</p><ul>${out.map(r => `<li>${r.status === 'Found' ? '' : flagIcon(14) + ' '}Imports <b>${esc(r.to)}</b>, line ${r.line}${r.status === 'Found' ? '' : ': not in project'}</li>`).join('')}${inc.map(r => `<li>Imported by <b>${esc(r.from)}</b>, line ${r.line}</li>`).join('')}</ul></div>` : '')
+    + `<div class="evidence"><p class="engraved">Text</p><pre>${esc(S.texts[path] || '')}</pre></div>`;
+}
+
+function lower() {
+  const sc = scope(state.scope), agent = state.agent;
+  document.getElementById('log').innerHTML = notes(state.scope, agent).map(n => `<li>${n.type === 'finding' ? flagIcon() : mini('Skipped', 16, 20)}<div>`
+    + `<code>${n.type === 'finding' ? esc(n.code) : 'status: skipped'}</code><br><button data-path="${esc(n.path || '')}">${esc(n.path || 'Workspace')}</button>`
+    + `<p>${esc(n.type === 'finding' ? n.text.replace('Unresolved or outside scanned scope: @', 'Imports a path that is not in the project: ') : n.text)}</p></div></li>`).join('') || '<li><span></span>No deviations for this agent.</li>';
+  const d = sc.doctor[agent];
+  document.getElementById('cal').innerHTML = `<p><b>${esc(d.status)}.</b> ${esc(d.message)}</p>`;
+  document.getElementById('key').innerHTML = S.statuses.map(s => `<li title="${esc(STATUS_HELP[s])}">${mini(s)}${esc(s)}</li>`).join('') ;
+}
+
+function render() {
+  selector(); chain(); spectrum(); lower();
+  document.getElementById('readout').innerHTML = readoutHTML(state.probe);
+}
+document.querySelector('.hero-copy-holder').remove();
+
+document.addEventListener('click', e => {
+  const ag = e.target.closest('[data-agent]'); if (ag) { state.agent = ag.dataset.agent; render(); document.querySelector(`[data-agent="${CSS.escape(state.agent)}"]`).focus(); return; }
+  const sc = e.target.closest('[data-scope]'); if (sc) { state.scope = sc.dataset.scope; render(); document.querySelector(`[data-scope="${CSS.escape(state.scope)}"]`).focus(); return; }
+  const v = e.target.closest('.vrow'); if (v) { state.open = state.open === v.dataset.path ? null : v.dataset.path; state.probe = v.dataset.path; render(); document.getElementById('vr')?.focus({preventScroll: true}); return; }
+  const p = e.target.closest('[data-path]'); if (p && p.dataset.path) { state.probe = p.dataset.path; render(); document.querySelector(`.spec-line[data-path="${CSS.escape(state.probe)}"]`)?.focus({preventScroll: true}); }
+});
+// Arrow keys move the probe along the spectrum, or the selector between positions.
+document.addEventListener('keydown', e => {
+  const t = e.target, dirKey = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key];
+  if (t.classList?.contains('spec-line')) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.dispatchEvent(new MouseEvent('click', {bubbles: true})); return; }
+    if (!dirKey) return; e.preventDefault();
+    const fs = files(), i = fs.findIndex(f => f.path === state.probe), next = fs[(i + dirKey + fs.length) % fs.length];
+    state.probe = next.path; render(); document.querySelector(`.spec-line[data-path="${CSS.escape(next.path)}"]`).focus(); return;
+  }
+  if (dirKey && t.matches?.('[role=radio]')) {
+    e.preventDefault(); const group = [...t.closest('[role=radiogroup]').querySelectorAll('[role=radio]')], i = group.indexOf(t);
+    group[(i + dirKey + group.length) % group.length].click();
+  }
+});
+document.getElementById('export').addEventListener('click', () => exportAudit(state.scope));
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Overprint · ContextCanvas direction C (prototype)</title>
+<style>
+/* Tokens name the print shop: stock, key plate, process inks, booth surround. */
+:root{
+  --stock:#fbfbf9; --booth:#e4e5e2; --key:#000; --key-soft:#53565a; --rule:#c9cbc7;
+  --cyan:#009fe3; --cyan-edge:#0079b3; --magenta:#e4007c; --yellow:#ffe100; --yellow-edge:#8f7f00; --focus:#0b57d0;
+  --display:"Futura","Futura PT","Century Gothic","Avenir Next",sans-serif;
+  --mono:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  color-scheme:light;
+}
+/* Dark: a viewing booth. The surround darkens; the proof stays on white stock, because ink needs paper. */
+@media (prefers-color-scheme:dark){:root:not(.light){--booth:#2a2b2d;--focus:#8ab4f8}:root:not(.light) body{color:#e9eaeb}:root:not(.light) .slug,:root:not(.light) .plates-label{color:#c5c7ca}}
+:root.dark{--booth:#2a2b2d;--focus:#8ab4f8}:root.dark body{color:#e9eaeb}:root.dark .slug,:root.dark .plates-label{color:#c5c7ca}
+*{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-size-adjust:100%}
+body{margin:0;touch-action:manipulation;background:var(--booth);color:var(--key);font:15px/1.45 var(--display)}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+a{color:inherit;text-underline-offset:3px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Slug line: the printer's information line outside the trim. */
+.slug{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:12px 32px;font:12.5px/1.4 var(--mono);color:var(--key-soft)}
+.slug b{font-weight:600;color:inherit}
+.slug .proof{margin-left:auto}
+
+/* Press bar: plate toggles with ink coverage, scope, export. */
+.press{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;padding:6px 32px 18px}
+.brand{display:flex;gap:10px;align-items:center;font:700 22px/1 var(--display);letter-spacing:-.01em;margin-right:12px}
+.brand svg{background:var(--stock);border-radius:50%}
+.plates-label{display:block;font:12.5px var(--mono);color:var(--key-soft);margin-bottom:6px}
+.plates{display:flex;gap:8px}
+.pan{display:grid;grid-template-columns:30px auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;min-height:52px;min-width:150px;padding:6px 12px 6px 6px;border:1.5px solid var(--key);background:var(--stock);color:var(--key);cursor:pointer;text-align:left}
+.pan .chip{grid-row:1/3;width:30px;height:38px}
+.pan .nm{font-weight:600;font-size:15px;line-height:1.1}
+.pan .cov{font:12px var(--mono);color:var(--key-soft)}
+.pan[aria-pressed=false]{border-style:dashed;border-color:var(--key-soft);background:transparent;color:inherit}
+.pan[aria-pressed=false] .chip{opacity:.25}
+.pan[aria-pressed=false] .cov{color:inherit;opacity:.7}
+.field{display:grid}
+select{min-height:44px;padding:0 10px;border:1.5px solid var(--key);background:var(--stock);color:var(--key);border-radius:0}
+.ghost{min-height:44px;padding:0 14px;border:1.5px solid var(--key);background:var(--stock);color:var(--key);cursor:pointer}
+.ghost:disabled{border-style:dashed;cursor:not-allowed;opacity:.6}
+
+/* The proof: white stock with crop and registration marks; margin to the right. */
+.proof-wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;padding:0 32px 32px}
+.sheet{position:relative;color:var(--key);background:var(--stock);padding:44px 40px 30px;min-width:0}
+.crop{position:absolute;width:22px;height:22px;border-color:var(--key)}
+.crop.tl{left:-14px;top:-14px;border-right:1px solid;border-bottom:1px solid}
+.crop.tr{right:-14px;top:-14px;border-left:1px solid;border-bottom:1px solid}
+.crop.bl{left:-14px;bottom:-14px;border-right:1px solid;border-top:1px solid}
+.crop.br{right:-14px;bottom:-14px;border-left:1px solid;border-top:1px solid}
+.reg{position:absolute;top:12px;left:50%;transform:translateX(-50%)}
+.sheet h1{margin:0 0 4px;font:500 34px/1.05 var(--display);letter-spacing:-.02em}
+.sheet .dek{margin:0 0 26px;max-width:66ch;font-size:15px;color:var(--key-soft);text-wrap:pretty}
+.columns{display:grid;grid-template-columns:1.05fr 1fr 1fr;gap:28px}
+.section h2{margin:0 0 10px;padding-bottom:6px;border-bottom:1.5px solid var(--key);font:13px var(--mono);font-weight:600}
+.section h2 .cwd{float:right;font-weight:400}
+.section+.section{margin-top:22px}
+.block{position:relative;display:block;width:100%;margin:0 0 12px;padding:10px;border:0;background:var(--stock);text-align:left;cursor:pointer;color:var(--key)}
+.block .inks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.block .inks *{mix-blend-mode:multiply}
+.knock{position:relative;display:block;padding:9px 12px 10px;background:var(--stock);outline:1px solid var(--rule)}
+.knock .nm{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:16px;line-height:1.2}
+.knock .sz{font:12px var(--mono);color:var(--key-soft);font-weight:400;white-space:nowrap}
+.knock .ex{display:block;margin-top:5px;font:12px/1.45 var(--mono);color:var(--key-soft);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.block.sel .knock{outline:3px solid var(--key)}
+.mark{position:absolute;right:-8px;top:-14px;width:28px;height:28px;display:grid;place-items:center;background:var(--stock);border:1px solid var(--key);border-radius:50%}
+.phantom{display:block;margin:0 0 12px;padding:10px 12px;border:1.5px dashed var(--key-soft);font-size:14px;color:var(--key-soft)}
+.phantom b{color:var(--key)}
+
+/* Colour bar: the status legend as a print control strip. */
+.colorbar{display:flex;flex-wrap:wrap;gap:0;margin:26px 0 0;border:1px solid var(--key);width:max-content;max-width:100%}
+.patch{display:grid;grid-template-rows:34px auto;width:112px;border-right:1px solid var(--key);font:11.5px/1.25 var(--mono)}
+.patch:last-child{border-right:0}
+.patch svg{width:100%;height:34px;display:block}
+.patch span{padding:4px 6px 5px;border-top:1px solid var(--key)}
+
+/* Margin: proof slip for the selected block, proof marks, printer's note. */
+.margin{padding:44px 0 0 32px;min-width:0}
+.margin h2{margin:0 0 8px;font:500 19px/1.2 var(--display)}
+.slip{background:var(--stock);color:var(--key);padding:18px 20px 20px;border-left:6px solid var(--key)}
+.slip .path{margin:0;font:12.5px var(--mono);color:var(--key-soft);overflow-wrap:anywhere}
+.slip h3{margin:2px 0 4px;font:600 26px/1.1 var(--display);letter-spacing:-.015em;overflow-wrap:anywhere}
+.slip .meta{margin:0 0 12px;font:12.5px var(--mono);color:var(--key-soft)}
+.slip ul{list-style:none;margin:0;padding:0}
+.slip li{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--rule)}
+.slip li.off{opacity:.55}
+.slip .who{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.slip p{margin:3px 0 0;font-size:14px;max-width:42ch;text-wrap:pretty}
+.slip .src{font:12px var(--mono);color:var(--key-soft)}
+.slip pre{margin:10px 0 0;padding:10px;background:#f0f1ee;font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.marks{list-style:none;margin:22px 0 0;padding:0}
+.marks li{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:10px 0;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+.marks button{all:unset;cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.marks button:focus-visible{outline:2px solid var(--focus)}
+.marks p{margin:2px 0 0;font-size:14px;max-width:46ch}
+.marks .what{font:12px var(--mono);opacity:.8}
+.note{margin-top:22px}
+.note p{margin:0;font-size:14px;max-width:46ch}
+details.register{margin-top:24px;overflow-x:auto}
+details.register summary{cursor:pointer;font-weight:600;min-height:32px}
+.register table{border-collapse:collapse;width:100%;font-size:13px;background:var(--stock);color:var(--key)}
+.register th,.register td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule)}
+.register thead th{font:12px var(--mono)}
+
+@media (max-width:1180px){.proof-wrap{grid-template-columns:1fr}.margin{padding:28px 0 0}.columns{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){
+  .slug{padding:10px 16px}.slug .proof{margin-left:0}
+  .press{padding:4px 16px 12px;gap:10px}
+  .plates-wrap{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--booth);border-top:1.5px solid var(--key)}
+  .plates-label{display:none}
+  .plates{gap:6px}.pan{flex:1;min-width:0;grid-template-columns:22px 1fr;padding:4px 6px 4px 4px;min-height:52px}.pan .chip{width:22px;height:34px}.pan .nm{font-size:13.5px}
+  .press .ghost{display:none}
+  .proof-wrap{padding:0 10px 90px}
+  .sheet{padding:34px 16px 20px}.sheet h1{font-size:26px}
+  .columns{grid-template-columns:1fr;gap:18px}
+  .mark{right:6px;top:-12px}
+  .margin .slip-wrap{display:none}
+  .colorbar{width:100%}.patch{width:33.333%;border-bottom:1px solid var(--key)}
+  .inline-slip{margin:-4px 0 14px}
+  .crop.tl,.crop.bl{left:-8px}.crop.tr,.crop.br{right:-8px}
+  .register table{font-size:12px}
+}
+
+/* README hero frame (?frame=hero), 1280×640. */
+body.hero{width:1280px;height:640px;overflow:hidden;position:relative}
+body.hero .reg,body.hero .slug,body.hero .press,body.hero .margin,body.hero .colorbar,body.hero .sheet h1,body.hero .sheet .dek{display:none}
+body.hero .proof-wrap{position:absolute;left:520px;top:48px;width:740px;padding:0;display:block}
+body.hero .sheet{padding:34px 28px 16px}
+body.hero .columns{gap:18px}
+.hero-copy{display:none}
+body.hero .hero-copy{display:block;position:absolute;left:56px;top:64px;width:420px}
+.hero-copy h1{margin:22px 0 16px;font:500 46px/1.04 var(--display);letter-spacing:-.025em;text-wrap:balance}
+.hero-copy p{margin:0 0 12px;font-size:17px;max-width:36ch}
+.hero-copy .small{font:13px/1.5 var(--mono);color:var(--key-soft)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs"></svg>
+<div class="slug" id="slug"></div>
+<div class="press">
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="var(--cyan)" style="mix-blend-mode:multiply"/><circle cx="18" cy="12" r="9" fill="var(--magenta)" style="mix-blend-mode:multiply"/><circle cx="15" cy="18" r="9" fill="var(--yellow)" style="mix-blend-mode:multiply"/><path d="M15 2v26M2 15h26" stroke="var(--key)" stroke-width="1"/></svg>ContextCanvas</div>
+  <div class="plates-wrap"><span class="plates-label" id="plates-label">Plates: each agent prints what it is predicted to load</span><div class="plates" role="group" aria-labelledby="plates-label" id="plates"></div></div>
+  <label class="field"><span class="plates-label">Working directory</span><select id="scope"></select></label>
+  <button class="ghost" disabled title="Prototype: the synthetic demo only">Open folder</button>
+  <button class="ghost" id="export">Export audit</button>
+</div>
+
+<div class="hero-copy">
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="var(--cyan)" style="mix-blend-mode:multiply"/><circle cx="18" cy="12" r="9" fill="var(--magenta)" style="mix-blend-mode:multiply"/><circle cx="15" cy="18" r="9" fill="var(--yellow)" style="mix-blend-mode:multiply"/><path d="M15 2v26M2 15h26" stroke="var(--key)" stroke-width="1"/></svg>ContextCanvas</div>
+  <h1>Proof your agents' context before the press run.</h1>
+  <p>Each coding agent prints its own plate. Overprint Codex, Claude Code and Cursor to see which instructions they share, which only one reads, and which nobody loads.</p>
+  <p class="small">Synthetic demo. Proofs from documented rules, not session records.</p>
+</div>
+
+<div class="proof-wrap">
+  <section class="sheet" aria-labelledby="sheet-title">
+    <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
+    <svg class="reg" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="7" fill="none" stroke="var(--key)"/><path d="M13 0v26M0 13h26" stroke="var(--key)"/></svg>
+    <h1 id="sheet-title">Synthetic demo, proofed</h1>
+    <p class="dek" id="dek"></p>
+    <div class="columns" id="columns"></div>
+    <div class="colorbar" id="colorbar" role="list" aria-label="Status key"></div>
+  </section>
+  <aside class="margin">
+    <div class="slip-wrap"><h2 class="vh">Proof slip</h2><div class="slip" id="slip" aria-live="polite"></div></div>
+    <h2 style="margin-top:26px">Findings</h2>
+    <ol class="marks" id="marks"></ol>
+    <div class="note"><h2>Context Doctor</h2><div id="note"></div></div>
+    <details class="register"><summary>All files by agent, as a table</summary>
+      <table><caption class="vh">Predicted status of every file for each agent</caption><thead id="rhead"></thead><tbody id="rbody"></tbody></table></details>
+  </aside>
+</div>
+
+<script src="scenario.js"></script>
+<script src="proto.js"></script>
+<script>
+const {S, params, STATUS_HELP, esc, dir, base, bytes, host, scope, file, refsFrom, refsTo, notes, exportAudit} = CC;
+if (params.get('theme')) document.documentElement.classList.add(params.get('theme'));
+if (params.get('frame') === 'hero') document.body.classList.add('hero');
+
+// Plates in process order. Screen angles follow conventional separations (C 15°, M 75°, Y 0°), so plates differ by texture as well as hue.
+const PLATES = [
+  {agent: 'Codex', id: 'c', letter: 'C', ink: 'var(--cyan)', edge: 'var(--cyan-edge)', angle: 15},
+  {agent: 'Claude Code', id: 'm', letter: 'M', ink: 'var(--magenta)', edge: 'var(--magenta)', angle: 75},
+  {agent: 'Cursor rules', id: 'y', letter: 'Y', ink: 'var(--yellow)', edge: 'var(--yellow-edge)', angle: 0}
+];
+const plateOf = a => PLATES.find(p => p.agent === a);
+const pressed = (params.get('plates') || 'c').split('');
+const state = {on: new Set(PLATES.filter(p => pressed.includes(p.id)).map(p => p.agent)), lead: PLATES.find(p => p.id === pressed[0])?.agent || 'Codex', scope: params.get('scope') || 'src/ui', selected: params.get('file') || 'src/ui/AGENTS.md', open: null};
+
+document.getElementById('defs').innerHTML = '<defs>' + PLATES.map(p =>
+  `<pattern id="${p.id}-solid" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(${p.angle})"><rect width="5" height="5" fill="${p.ink}" opacity=".35"/><circle cx="2.5" cy="2.5" r="2.1" fill="${p.ink}"/></pattern>`
+  + `<pattern id="${p.id}-strike" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(${p.angle + 45})"><rect width="2.4" height="7" fill="${p.edge}"/></pattern>`
+  + `<pattern id="${p.id}-light" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(${p.angle})"><circle cx="2.5" cy="2.5" r="1.05" fill="${p.ink}"/></pattern>`).join('') + '</defs>';
+
+// One plate's ink for one status. Coverage, keylines and strikes carry the status; hue carries the agent.
+function ink(plate, status, w, h) {
+  const p = plate, solid = `url(#${p.id}-solid)`, light = `url(#${p.id}-light)`;
+  switch (status) {
+    case 'Expected': return `<rect width="${w}" height="${h}" fill="${solid}"/>`;
+    case 'Conditional': return `<rect width="${w}" height="${h}" fill="${light}"/>`;
+    case 'On demand': return `<rect x="2" y="2" width="${w - 4}" height="${h - 4}" fill="none" stroke="${p.edge}" stroke-width="4"/>`;
+    case 'Skipped': return `<rect width="${w}" height="${h}" fill="url(#${p.id}-strike)"/>`;
+    case 'Unknown': return `<rect x="2" y="2" width="${w - 4}" height="${h - 4}" fill="none" stroke="${p.edge}" stroke-width="4" stroke-dasharray="2 5"/>`;
+    default: return '';
+  }
+}
+const chip = (plate, status, w = 30, h = 38) => `<svg class="chip" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect width="${w}" height="${h}" fill="var(--stock)"/>${ink(plate, status, w, h)}</svg>`;
+
+// Proofreader's marks: caret = something to insert (missing import), dele = something set but not used (skipped).
+const MARKS = {
+  finding: `<svg class="mk" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 L12 5 L20 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>`,
+  skipped: `<svg class="mk" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15 C8 4, 16 3, 15 9 C14 15, 7 14, 9 9 C11 4, 18 6, 21 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
+};
+
+const SECTIONS = [['', 'project root'], ['docs', 'docs'], ['src/ui', 'src/ui'], ['.agents/skills/release', '.agents/skills/release'], ['.claude/skills/review', '.claude/skills/review'], ['.cursor/rules', '.cursor/rules']];
+const COLUMNS = [[''], ['src/ui', 'docs'], ['.cursor/rules', '.agents/skills/release', '.claude/skills/review']];
+
+function blockHTML(f, markFor) {
+  const h = 70 + Math.round(f.bytes * .22), w = 400, active = PLATES.filter(p => state.on.has(p.agent));
+  const label = `${f.path}, ${f.kind}, ${bytes(f.bytes)}. ${PLATES.map(p => `${p.agent}: ${f.links[p.agent].status}`).join('. ')}`;
+  const first = (S.texts[f.path] || '').split('\n').filter(l => l.trim() && !/^---/.test(l) && !/^(name|description|alwaysApply|globs):/.test(l)).slice(0, 2).join(' ');
+  return `<button class="block${state.selected === f.path ? ' sel' : ''}" data-path="${esc(f.path)}" aria-label="${esc(label)}" style="min-height:${h}px">`
+    + `<svg class="inks" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${active.map(p => ink(p, f.links[p.agent].status, w, h)).join('')}</svg>`
+    + `<span class="knock"><span class="nm">${esc(base(f.path))}<span class="sz">${bytes(f.bytes)}</span></span><span class="ex">${esc(first)}</span></span>`
+    + (markFor ? `<span class="mark" style="color:var(--key)">${MARKS[markFor]}</span>` : '') + '</button>';
+}
+
+function render() {
+  const sc = scope(state.scope), lead = state.lead, active = PLATES.filter(p => state.on.has(p.agent));
+  const noteList = notes(state.scope, lead);
+  const markOf = {}; noteList.forEach(n => { if (n.path && !markOf[n.path]) markOf[n.path] = n.type; });
+
+  document.getElementById('slug').innerHTML = `<span><b>ContextCanvas proof</b></span><span>Stock: synthetic demo, ${sc.files.length} context files</span><span>Working directory: ${esc(state.scope === '.' ? 'project root' : state.scope)}</span><span>Plates on: ${active.map(p => p.letter + ' ' + esc(p.agent)).join(', ')}</span><span class="proof">A proof from documented rules, not the press run</span>`;
+  document.getElementById('dek').textContent = active.length === 1
+    ? `Inked blocks are what ${active[0].agent} is predicted to load in ${state.scope === '.' ? 'the project root' : state.scope}. Add plates to overprint other agents; where they agree, the inks mix.`
+    : `${active.map(p => p.agent).join(' + ')} overprinted. Mixed ink means agents agree; pure ink means only one agent loads it; bare paper means no agent loads it automatically.`;
+
+  document.getElementById('plates').innerHTML = PLATES.map(p => { const t = sc.budget[p.agent], loaded = t.totals.Expected;
+    return `<button class="pan" data-plate="${esc(p.agent)}" aria-pressed="${state.on.has(p.agent)}">${chip(p, 'Expected')}<span class="nm">${p.letter} ${esc(p.agent)}</span><span class="cov">${bytes(loaded)} of ${bytes(t.total)}</span></button>`; }).join('');
+  document.getElementById('scope').innerHTML = Object.keys(S.scopes).map(k => `<option value="${esc(k)}"${k === state.scope ? ' selected' : ''}>${esc(k === '.' ? 'project root' : k)}</option>`).join('');
+
+  const byDir = {}; for (const f of sc.files) (byDir[dir(f.path)] ??= []).push(f);
+  const cwd = state.scope === '.' ? '' : state.scope;
+  document.getElementById('columns').innerHTML = COLUMNS.map(col => '<div>' + col.map(d => {
+    const files = byDir[d] || [];
+    const missing = sc.references.filter(r => r.status !== 'Found' && dir(r.to || '') === d);
+    return `<section class="section"><h2>${esc(SECTIONS.find(s => s[0] === d)[1])}${d === cwd ? '<span class="cwd">working directory</span>' : ''}</h2>`
+      + files.map(f => blockHTML(f, markOf[f.path]) + (state.open === f.path ? `<div class="inline-slip slip" id="islip" tabindex="-1">${slipHTML(f.path)}</div>` : '')).join('')
+      + missing.map(r => `<div class="phantom"><b>${esc(base(r.to))}</b>: imported by ${esc(r.from)}, not in the project. Nothing to print.</div>`).join('')
+      + '</section>'; }).join('') + '</div>').join('');
+
+  document.getElementById('colorbar').innerHTML = S.statuses.map(s => `<div class="patch" role="listitem" title="${esc(STATUS_HELP[s])}"><svg viewBox="0 0 112 34" preserveAspectRatio="none" aria-hidden="true"><rect width="112" height="34" fill="var(--stock)"/>${ink(plateOf(lead), s, 112, 34)}</svg><span>${esc(s)}</span></div>`).join('');
+
+  document.getElementById('slip').innerHTML = slipHTML(state.selected);
+  document.getElementById('marks').innerHTML = noteList.map(n => `<li>${MARKS[n.type]}<div><span class="what">${n.type === 'finding' ? 'Finding: ' + esc(n.code) : 'Skipped by ' + esc(lead)}</span><br><button data-path="${esc(n.path || '')}">${esc(n.path || 'Workspace')}</button><p>${esc(n.type === 'finding' ? n.text.replace('Unresolved or outside scanned scope: @', 'Imports a path that is not in the project: ') : n.text)}</p></div></li>`).join('') || `<li><span></span><p>No marks for ${esc(lead)}.</p></li>`;
+  const d = sc.doctor[lead];
+  document.getElementById('note').innerHTML = `<p><b>${esc(d.status)}.</b> ${esc(d.message)}</p>`;
+  document.getElementById('rhead').innerHTML = `<tr><th scope="col">File</th>${PLATES.map(p => `<th scope="col">${p.letter} ${esc(p.agent)}</th>`).join('')}</tr>`;
+  document.getElementById('rbody').innerHTML = sc.files.map(f => `<tr><th scope="row">${esc(f.path)}</th>${PLATES.map(p => `<td>${esc(f.links[p.agent].status)}</td>`).join('')}</tr>`).join('');
+}
+
+function slipHTML(path) {
+  const f = file(state.scope, path); if (!f) return '';
+  const out = refsFrom(state.scope, path), inc = refsTo(state.scope, path);
+  const order = [state.lead, ...PLATES.map(p => p.agent).filter(a => a !== state.lead)];
+  return `<p class="path">${esc(dir(path) ? dir(path) + '/' : 'project root /')}</p><h3>${esc(base(path))}</h3><p class="meta">${esc(f.kind)}, ${bytes(f.bytes)}</p><ul>`
+    + order.map(a => { const l = f.links[a], p = plateOf(a);
+      return `<li class="${state.on.has(a) ? '' : 'off'}">${chip(p, l.status, 30, 38)}<div><div class="who"><span>${p.letter} ${esc(a)}</span><span>${esc(l.status)}</span></div><p>${esc(l.reason)}</p><p class="src">Rule: <a href="${esc(l.source)}" rel="noreferrer">${esc(host(l.source))}</a></p></div></li>`; }).join('')
+    + '</ul>'
+    + (out.length || inc.length ? `<p class="meta" style="margin-top:12px">${out.map(r => `Imports ${esc(r.to)} (line ${r.line})${r.status === 'Found' ? '' : ', not in project'}`).concat(inc.map(r => `Imported by ${esc(r.from)} (line ${r.line})`)).join('<br>')}</p>` : '')
+    + `<pre>${esc(S.texts[path] || '')}</pre>`;
+}
+
+const narrow = () => matchMedia('(max-width:760px)').matches;
+document.addEventListener('click', e => {
+  const pan = e.target.closest('[data-plate]');
+  if (pan) { const a = pan.dataset.plate;
+    if (state.on.has(a) && state.on.size > 1) { state.on.delete(a); if (state.lead === a) state.lead = [...state.on][0]; }
+    else { state.on.add(a); state.lead = a; }
+    render(); document.querySelector(`[data-plate="${CSS.escape(a)}"]`).focus(); return; }
+  const b = e.target.closest('[data-path]');
+  if (b && b.dataset.path) { state.selected = b.dataset.path;
+    if (narrow()) state.open = state.open === b.dataset.path ? null : b.dataset.path;
+    render();
+    if (narrow() && state.open) document.getElementById('islip').focus({preventScroll: true});
+    else document.querySelector(`.block[data-path="${CSS.escape(state.selected)}"]`)?.focus({preventScroll: true}); }
+});
+document.getElementById('scope').addEventListener('change', e => { state.scope = e.target.value; render(); });
+document.getElementById('export').addEventListener('click', () => exportAudit(state.scope));
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ContextCanvas creative directions · board</title>
+<style>
+body{margin:0;background:#eeefec;color:#1d2125;font:16px/1.5 "Avenir Next","Segoe UI",sans-serif}
+main{max-width:1320px;margin:0 auto;padding:40px 28px 80px}
+h1{margin:0 0 6px;font-size:30px;letter-spacing:-.015em}
+.lede{margin:0 0 36px;max-width:70ch;color:#4b535b}
+section{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;padding:30px 0;border-top:1px solid #c6cac5}
+h2{margin:0 0 8px;font-size:22px}
+p{margin:0 0 10px;max-width:46ch}
+a{color:inherit;text-underline-offset:3px}
+.links{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:14px}
+.links a{display:inline-flex;align-items:center;min-height:44px}
+.shots{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;align-items:start}
+.shots img{width:100%;height:auto;display:block;outline:1px solid rgba(0,0,0,.12)}
+figure{margin:0}figcaption{font-size:13px;color:#4b535b;margin-top:4px}
+.icon{width:64px;height:64px;margin-bottom:10px}
+@media (max-width:900px){section{grid-template-columns:1fr}.shots{grid-template-columns:1fr 1fr}.shots figure:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main>
+  <h1>ContextCanvas creative directions</h1>
+  <p class="lede">Three directions on the same synthetic scenario (Codex, working directory src/ui). Each prototype runs from disk with no network. The comparison, recommendation, critique and skill-usage record are in <a href="README.md">README.md</a>.</p>
+
+  <section>
+    <div><img class="icon" src="icons/a-atlas.svg" alt=""><h2>A. Context Atlas</h2>
+      <p>The project as a surveyed sheet: the agent's predicted context is controlled territory, and the route is its walk from the project root to your working directory.</p>
+      <div class="links"><a href="a-atlas.html">Open prototype</a><a href="a-atlas.html?frame=hero&amp;agent=Claude%20Code&amp;file=CLAUDE.md">Hero frame</a><a href="a-atlas.html?theme=dark">Dark</a></div></div>
+    <div class="shots">
+      <figure><img src="shots/a-desktop.png" alt="Atlas desktop first frame" width="1440" height="900"><figcaption>First frame: the skipped file explained, no clicks</figcaption></figure>
+      <figure><img src="shots/a-mobile-first.png" alt="Atlas mobile strip map" width="390" height="844"><figcaption>Mobile strip map</figcaption></figure>
+      <figure><img src="shots/a-hero.png" alt="Atlas README hero" width="1280" height="640"><figcaption>README hero</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <div><img class="icon" src="icons/b-instrument.svg" alt=""><h2>B. Context Instrument</h2>
+      <p>Context measured: an instruction chain with bypassed stages, and a spectrum of every file for every agent, read by a probe. Recommended, on the condition stated in the report.</p>
+      <div class="links"><a href="b-instrument.html">Open prototype</a><a href="b-instrument.html?frame=hero&amp;agent=Claude%20Code&amp;file=CLAUDE.md">Hero frame</a><a href="b-instrument.html?theme=dark">Dark</a></div></div>
+    <div class="shots">
+      <figure><img src="shots/b-desktop.png" alt="Instrument desktop first frame" width="1440" height="900"><figcaption>First frame: the bypassed AGENTS.md in the chain</figcaption></figure>
+      <figure><img src="shots/b-mobile-first.png" alt="Instrument mobile rows" width="390" height="844"><figcaption>Mobile rows with agent lanes</figcaption></figure>
+      <figure><img src="shots/b-hero.png" alt="Instrument README hero" width="1280" height="640"><figcaption>README hero</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <div><img class="icon" src="icons/c-overprint.svg" alt=""><h2>C. Overprint</h2>
+      <p>Each agent prints its own plate. Overprint them to see agreement; every view is a proof from documented rules, not the press run.</p>
+      <div class="links"><a href="c-overprint.html">Open prototype</a><a href="c-overprint.html?plates=cmy">All plates</a><a href="c-overprint.html?frame=hero&amp;plates=cmy">Hero frame</a><a href="c-overprint.html?theme=dark&amp;plates=cmy">Dark booth</a></div></div>
+    <div class="shots">
+      <figure><img src="shots/c-composite.png" alt="Overprint with all three plates" width="1440" height="900"><figcaption>Signature: three plates overprinted</figcaption></figure>
+      <figure><img src="shots/c-mobile-first.png" alt="Overprint mobile with ink pans" width="390" height="844"><figcaption>Mobile with ink pans</figcaption></figure>
+      <figure><img src="shots/c-hero.png" alt="Overprint README hero" width="1280" height="640"><figcaption>README hero</figcaption></figure>
+    </div>
+  </section>
+</main>
+</body>
+</html>
