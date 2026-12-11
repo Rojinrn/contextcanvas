@@ -7,6 +7,10 @@ export const SOURCES = {
   skills: 'https://developers.openai.com/codex/skills',
   claudeSkills: 'https://code.claude.com/docs/en/skills'
 };
+// Prediction statuses in display order. All are static predictions, never runtime observations.
+// 'On demand' is only used for skills an agent supports activating; 'Not auto-loaded' means no
+// automatic loading relationship is modeled (the agent can still read the file when asked).
+export const STATUSES = ['Expected', 'Conditional', 'On demand', 'Not auto-loaded', 'Skipped', 'Unknown'];
 export const MAX_BYTES = 262144;
 export const MAX_FILES = 500;
 
@@ -111,7 +115,7 @@ function native(a, agent, cwd, all, claudeMode) {
   const dir = parent(p);
   const claudeDir = dir.endsWith('/.claude') || dir === '.claude' ? parent(dir) : dir;
   const scope = inScope(dir, cwd);
-  const no = () => state('On demand', 'No automatic relationship modeled. The agent may still open this file explicitly.', SOURCES[agent]);
+  const no = () => state('Not auto-loaded', 'No automatic loading relationship is modeled for this agent. The agent can still read this file when asked or when its tools open it.', SOURCES[agent]);
 
   if (agent === 'Codex') {
     if (/^AGENTS(?:\.override)?\.md$/.test(b)) {
@@ -345,7 +349,7 @@ export const DEFAULT_CODEX_BUDGET = 32 * 1024;
 export function contextBudget(model, agent, limit = DEFAULT_CODEX_BUDGET) {
   if (!AGENTS.includes(agent)) throw Error('Unsupported agent');
   if (!Number.isSafeInteger(limit) || limit < 0) throw Error('Invalid byte budget');
-  const totals = {'Expected': 0, 'Conditional': 0, 'On demand': 0, 'Skipped': 0, 'Unknown': 0};
+  const totals = Object.fromEntries(STATUSES.map(status => [status, 0]));
   const encoder = new TextEncoder();
   const rows = model.artifacts.map(a => ({path: a.path, kind: a.kind, status: a.links[agent].status, bytes: encoder.encode(a.text).length}));
   for (const row of rows) totals[row.status] += row.bytes;

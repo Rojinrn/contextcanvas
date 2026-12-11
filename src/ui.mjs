@@ -1,4 +1,4 @@
-import {AGENTS, analyze, audit, kind, MAX_BYTES, MAX_FILES, setupAdvice, contextBudget, DEFAULT_CODEX_BUDGET} from './core.mjs';
+import {AGENTS, STATUSES, analyze, audit, kind, MAX_BYTES, MAX_FILES, setupAdvice, contextBudget, DEFAULT_CODEX_BUDGET} from './core.mjs';
 import {DEMO} from './demo.mjs';
 
 // Browser UI. Every value derived from user files goes through esc() or textContent.
@@ -19,7 +19,7 @@ let generation = 0;
 let budgetLimit = DEFAULT_CODEX_BUDGET;
 
 const icons = {Instructions: '§', Skill: '✦', Rule: '◇', Knowledge: '▤'};
-const badge = s => `<span class="tag ${s.toLowerCase().replace(' ', '-')}"><i></i>${esc(s)}</span>`;
+const badge = s => `<span class="tag ${s.toLowerCase().replaceAll(' ', '-')}"><i></i>${esc(s)}</span>`;
 const fileButton = path => `<button class="filelink" data-context-path="${esc(path)}">${esc(path)} ↗</button>`;
 
 function referencePanel(a) {
@@ -140,8 +140,7 @@ function render() {
   const visible = model.artifacts.filter(a => (category === 'All' || a.kind === category) && a.path.toLowerCase().includes(filter.toLowerCase()));
   if (!visible.some(a => a.path === selected)) selected = visible[0]?.path;
   $('map-title').textContent = agent;
-  const groups = ['Expected', 'Conditional', 'On demand', 'Skipped', 'Unknown'];
-  $('map').innerHTML = groups.map(s => {
+  $('map').innerHTML = STATUSES.map(s => {
     const items = visible.filter(a => a.links[agent].status === s);
     if (!items.length) return '';
     return `<section class="group"><div class="group-head">${badge(s)}<span>${items.length}</span></div>`

@@ -33,7 +33,8 @@ Import that JSON via **Import snapshot**. The output must be a new file; the sca
 
 - **Expected:** a documented static rule suggests inclusion for the selected scenario.
 - **Conditional:** inclusion depends on a working directory, file pattern, agent settings or other circumstances.
-- **On demand:** a skill or document may be opened explicitly; no automatic inclusion is asserted.
+- **On demand:** a skill the selected agent supports; it can be activated when relevant. Discovery and activation are not observed.
+- **Not auto-loaded:** no automatic loading relationship is modeled for this agent. The agent can still read the file when asked or when a tool opens it.
 - **Skipped:** an empty or shadowed Codex instruction is not selected by the modeled rule.
 - **Unknown:** not enough supported metadata to classify the activation.
 

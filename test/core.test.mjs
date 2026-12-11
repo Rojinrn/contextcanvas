@@ -1,12 +1,12 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {analyze,kind,metadata,imports,audit,MAX_BYTES,setupAdvice,contextBudget,DEFAULT_CODEX_BUDGET} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
+import {analyze,kind,metadata,imports,audit,MAX_BYTES,setupAdvice,contextBudget,DEFAULT_CODEX_BUDGET,STATUSES} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
 const file=(path,text='guide')=>({path,text});const get=(m,p,a='Codex')=>m.artifacts.find(x=>x.path===p).links[a];
 test('recognized paths and traversal rejection',()=>{assert.equal(kind('docs/intro.md'),'Knowledge');assert.equal(kind('../AGENTS.md'),null);assert.equal(kind('.env'),null);assert.equal(kind('node_modules/x/AGENTS.md'),null);assert.equal(kind('a/.claude/skills/x/SKILL.md'),'Skill');});
 test('Codex directory scope and override',()=>{const m=analyze(DEMO,{cwd:'src/ui'});assert.equal(get(m,'AGENTS.md').status,'Expected');assert.equal(get(m,'src/ui/AGENTS.md').status,'Skipped');assert.equal(get(m,'src/ui/AGENTS.override.md').status,'Expected');assert.equal(get(analyze(DEMO),'src/ui/AGENTS.md').status,'Conditional');});
 test('Claude fallback mode and both mode',()=>{const a=[file('AGENTS.md'),file('CLAUDE.md')];assert.equal(get(analyze(a),'AGENTS.md','Claude Code').status,'Conditional');assert.equal(get(analyze(a,{claudeMode:'both'}),'AGENTS.md','Claude Code').status,'Expected');assert.equal(get(analyze(a.slice(0,1)),'AGENTS.md','Claude Code').status,'Expected');});
 test('Claude hidden instruction path',()=>{assert.equal(get(analyze([file('.claude/CLAUDE.md')]),'.claude/CLAUDE.md','Claude Code').status,'Expected');});
-test('Claude imports and missing target',()=>{const m=analyze(DEMO);assert.equal(get(m,'docs/architecture.md','Claude Code').status,'Expected');assert.ok(m.warnings.some(w=>w.message.includes('missing.md')));assert.equal(get(m,'docs/product.md','Claude Code').status,'On demand');});
-test('recursive imports, cycles and depth',()=>{const m=analyze([file('CLAUDE.md','@docs/a.md'),file('docs/a.md','@b.md'),file('docs/b.md','@a.md\n@c.md'),file('docs/c.md','@d.md'),file('docs/d.md','@e.md'),file('docs/e.md')]);assert.equal(get(m,'docs/d.md','Claude Code').status,'Expected');assert.equal(get(m,'docs/e.md','Claude Code').status,'On demand');assert.ok(m.warnings.some(w=>w.message.includes('cycle')));});
+test('Claude imports and missing target',()=>{const m=analyze(DEMO);assert.equal(get(m,'docs/architecture.md','Claude Code').status,'Expected');assert.ok(m.warnings.some(w=>w.message.includes('missing.md')));assert.equal(get(m,'docs/product.md','Claude Code').status,'Not auto-loaded');});
+test('recursive imports, cycles and depth',()=>{const m=analyze([file('CLAUDE.md','@docs/a.md'),file('docs/a.md','@b.md'),file('docs/b.md','@a.md\n@c.md'),file('docs/c.md','@d.md'),file('docs/d.md','@e.md'),file('docs/e.md')]);assert.equal(get(m,'docs/d.md','Claude Code').status,'Expected');assert.equal(get(m,'docs/e.md','Claude Code').status,'Not auto-loaded');assert.ok(m.warnings.some(w=>w.message.includes('cycle')));});
 test('ignores fenced and external imports',()=>{const i=imports(file('CLAUDE.md','```md\n@x.md\n```\n@../../private.md\n@docs/a.md'));assert.deepEqual(i.map(x=>x.target),[null,'docs/a.md']);});
 test('Cursor rules scalar modes',()=>{const m=analyze(DEMO);assert.equal(get(m,'.cursor/rules/quality.mdc','Cursor rules').status,'Expected');assert.equal(get(m,'.cursor/rules/ui.mdc','Cursor rules').status,'Conditional');assert.match(get(m,'.cursor/rules/ui.mdc','Cursor rules').reason,/src\/ui/);});
 test('skill metadata validation',()=>{assert.deepEqual(metadata('---\nname: "review"\n---\nBody'),{name:'review'});assert.ok(analyze([file('.agents/skills/x/SKILL.md')]).warnings.some(w=>w.message.includes('metadata')));});
@@ -18,7 +18,7 @@ test('reference inventory records directions, source lines and uncertainty witho
  const m=analyze([file('CLAUDE.md','# Guide\n@docs/a.md\n@docs/missing.md\n@../external.md\n\x60\x60\x60md\n@docs/ignored.md\n\x60\x60\x60'),file('docs/a.md','@../CLAUDE.md'),file('docs/unloaded.md','@a.md')]);
  assert.deepEqual(m.references.filter(r=>r.from==='CLAUDE.md').map(({to,line,status})=>({to,line,status})),[{to:'docs/a.md',line:2,status:'Found'},{to:'docs/missing.md',line:3,status:'Not in inventory'},{to:null,line:4,status:'Outside supported scope'}]);
  assert.equal(m.references.filter(r=>r.to==='docs/a.md'&&r.status==='Found').length,2);
- assert.equal(get(m,'docs/unloaded.md','Claude Code').status,'On demand');
+ assert.equal(get(m,'docs/unloaded.md','Claude Code').status,'Not auto-loaded');
  assert.ok(!JSON.stringify(audit(m)).includes('references'));
 });
 
@@ -74,7 +74,7 @@ test('doctor is advisory and does not alter model or audit schema',()=>{
 test('budget measures UTF-8 inventory text and groups by selected status',()=>{
  const m=analyze([file('AGENTS.md','é🙂'),file('docs/a.md','abcd'),file('src/AGENTS.md','x')]);
  const b=contextBudget(m,'Codex');
- assert.equal(b.total,11);assert.equal(b.totals.Expected,6);assert.equal(b.totals['On demand'],4);assert.equal(b.totals.Conditional,1);
+ assert.equal(b.total,11);assert.equal(b.totals.Expected,6);assert.equal(b.totals['Not auto-loaded'],4);assert.equal(b.totals['On demand'],0);assert.equal(b.totals.Conditional,1);
  assert.equal(b.ranked[0].path,'AGENTS.md');assert.equal(b.codex.limit,DEFAULT_CODEX_BUDGET);
 });
 test('Codex scenario follows root-to-leaf, override and scope, and shows partial overflow',()=>{
@@ -113,7 +113,7 @@ test('Claude project rules without paths frontmatter are expected at launch; pat
  assert.equal(get(m,'.claude/rules/api.md','Claude Code').status,'Conditional');
  assert.equal(get(m,'.claude/rules/inline.md','Claude Code').status,'Conditional');
  assert.equal(get(m,'pkg/.claude/rules/nested.md','Claude Code').status,'Conditional');
- assert.equal(get(m,'.claude/rules/style.md','Codex').status,'On demand');
+ assert.equal(get(m,'.claude/rules/style.md','Codex').status,'Not auto-loaded');
 });
 
 // Codex selects one instruction file per directory by existence (AGENTS.override.md, then AGENTS.md) and reads it afterwards.
@@ -220,4 +220,36 @@ test('Claude rules: explicit, escaped and non-mapping YAML keys are Unknown; ord
   '---\ndescription: >\n  "Quoted" text: with a colon\nname: style\n---\nx',
   '---\ndisable-model-invocation: true\n---\nx'
  ])assert.equal(status(text),'Expected',JSON.stringify(text));
+});
+
+// Status vocabulary: 'On demand' only for supported skill activation; 'Not auto-loaded' when no automatic loading is modeled.
+test('On demand is reserved for skills an agent supports; other unmodeled files are Not auto-loaded',()=>{
+ const m=analyze([file('AGENTS.md'),file('docs/a.md'),file('README.md'),
+  file('.agents/skills/a/SKILL.md','---\nname: a\ndescription: d\n---'),
+  file('.claude/skills/b/SKILL.md','---\nname: b\ndescription: d\n---'),
+  file('.cursor/skills/c/SKILL.md','---\nname: c\ndescription: d\n---'),
+  file('pkg/.agents/skills/d/SKILL.md','---\nname: d\ndescription: d\n---')]);
+ assert.equal(get(m,'.agents/skills/a/SKILL.md','Codex').status,'On demand');
+ assert.equal(get(m,'.claude/skills/b/SKILL.md','Claude Code').status,'On demand');
+ assert.equal(get(m,'.cursor/skills/c/SKILL.md','Cursor rules').status,'On demand');
+ assert.equal(get(m,'pkg/.agents/skills/d/SKILL.md','Codex').status,'Conditional');
+ // A skill in another agent's directory is not a supported activation path for this agent.
+ assert.equal(get(m,'.claude/skills/b/SKILL.md','Codex').status,'Not auto-loaded');
+ assert.equal(get(m,'.agents/skills/a/SKILL.md','Claude Code').status,'Not auto-loaded');
+ for(const agent of ['Codex','Claude Code','Cursor rules'])assert.equal(get(m,'docs/a.md',agent).status,'Not auto-loaded');
+ // The reason must not suggest the agent cannot read the file.
+ assert.match(get(m,'docs/a.md').reason,/can still read/);
+ // Every status used anywhere is in the shared vocabulary; On demand only ever applies to skills.
+ for(const a of [...m.artifacts,...analyze(DEMO).artifacts])for(const link of Object.values(a.links)){
+  assert.ok(STATUSES.includes(link.status),link.status);
+  if(link.status==='On demand')assert.equal(a.kind,'Skill',a.path);
+ }
+});
+test('budget totals use the shared status vocabulary and add up to the total',()=>{
+ const m=analyze(DEMO,{cwd:'src/ui'});
+ for(const agent of ['Codex','Claude Code','Cursor rules']){
+  const b=contextBudget(m,agent);
+  assert.deepEqual(Object.keys(b.totals),STATUSES);
+  assert.equal(Object.values(b.totals).reduce((x,y)=>x+y,0),b.total);
+ }
 });
