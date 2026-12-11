@@ -101,7 +101,7 @@ test('other agents receive size breakdown, not a fictional limit; model and audi
 
 // Integration review regressions (2026-12-11).
 test('identical import-only wrappers in different directories are not duplicate instruction findings',()=>{
- const m=analyze([file('AGENTS.md','Root guide'),file('CLAUDE.md','@AGENTS.md\n'),file('src/AGENTS.md','Src guide'),file('src/CLAUDE.md','﻿@AGENTS.md\r\n')]);
+ const m=analyze([file('AGENTS.md','Root guide'),file('CLAUDE.md','@AGENTS.md\n'),file('src/AGENTS.md','Src guide'),file('src/CLAUDE.md','\uFEFF@AGENTS.md\r\n')]);
  assert.equal(m.warnings.filter(w=>w.relatedPaths).length,0);
  // A wrapper that also carries its own prose is real duplicated text.
  const n=analyze([file('CLAUDE.md','@AGENTS.md\nShared rule'),file('src/CLAUDE.md','@AGENTS.md\nShared rule')]);

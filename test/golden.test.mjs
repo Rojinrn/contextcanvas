@@ -51,7 +51,7 @@ const FIXTURES = {
   ],
   duplicates: [
     file('AGENTS.md', '# Guide\nRun tests.'),
-    file('CLAUDE.md', '﻿# Guide\r\nRun tests.'),
+    file('CLAUDE.md', '\uFEFF# Guide\r\nRun tests.'),
     file('src/AGENTS.md', 'Src guide'),
     file('src/CLAUDE.md', '@AGENTS.md\n'),
     file('lib/CLAUDE.md', '@AGENTS.md\n'),
