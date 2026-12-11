@@ -82,7 +82,11 @@ function native(a,agent,cwd,all,claudeMode) {
       return state('Conditional','Not directly loaded in selected mode; an explicit import can still make it available.',SOURCES[agent]);
     }
     if(p.includes('.claude/skills/'))return state('On demand','Project skill; activation depends on scope and invocation.',SOURCES.claudeSkills);
-    if(p.includes('.claude/rules/'))return state('Conditional','Rule scope and settings affect activation; full YAML not evaluated.',SOURCES[agent]);
+    if(p.includes('.claude/rules/')) {
+      // Project rules without paths frontmatter load at launch; path-scoped rules load when matching files are read.
+      if(p.startsWith('.claude/rules/')&&!('paths' in m))return state('Expected','Project rule without paths frontmatter; documented to load at launch. Settings and version not evaluated.',SOURCES[agent]);
+      return state('Conditional',p.startsWith('.claude/rules/')?'Path-scoped rule; loads when matching files are read. Glob patterns are not evaluated.':'Nested .claude/rules discovery is not modeled.',SOURCES[agent]);
+    }
   }
   if(agent==='Cursor rules') {
     if(b==='AGENTS.md')return state(p==='AGENTS.md'?'Expected':'Conditional','Project instructions in the modeled editor rules surface; version and nested behavior vary.',SOURCES[agent]);
@@ -96,6 +100,9 @@ function duplicateInstructions(artifacts) {
   const groups=new Map();
   for(const a of artifacts){
     if(a.kind!=='Instructions')continue;
+    // Import-only wrappers (e.g. CLAUDE.md containing just @AGENTS.md) point to guidance rather than copy it.
+    const nonblank=a.text.split(/\r?\n/).filter(line=>line.trim()).length;
+    if(nonblank&&nonblank===imports(a).length)continue;
     const text=a.text.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
     if(!text.trim())continue;
     if(!groups.has(text))groups.set(text,[]);
@@ -222,8 +229,9 @@ function render(){
 }
 function reset(name,next,note){files=next;project=name;scanNote=note;selected='AGENTS.md';$('scope').value='';$('search').value='';filter='';category='All';$('category').value='All';render();}
 function error(e){$('error').textContent=String(e.message||e);}
-$('agents').addEventListener('click',e=>{const b=e.target.closest('[data-agent]');if(b){agent=b.dataset.agent;render();}});
-for(const id of ['map','matrix'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-path]');if(b){selected=b.dataset.path;render();}});
+// render() replaces these controls; return focus to the re-rendered equivalent so keyboard users keep their place.
+$('agents').addEventListener('click',e=>{const b=e.target.closest('[data-agent]');if(b){agent=b.dataset.agent;render();$('agents').querySelector(`[data-agent="${CSS.escape(agent)}"]`)?.focus();}});
+for(const id of ['map','matrix'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-path]');if(b){selected=b.dataset.path;render();$(id).querySelector(`[data-path="${CSS.escape(selected)}"]`)?.focus();}});
 for(const id of ['inspector','warnings','doctor','budget'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-context-path]');if(!b)return;selected=b.dataset.contextPath;filter='';category='All';$('search').value='';$('category').value='All';render();$('inspector').querySelector('h2')?.focus();});
 $('budget-limit').addEventListener('change',()=>{const n=$('budget-limit').valueAsNumber;if(!Number.isInteger(n)||n<0||n>1024){$('budget-limit').value=budgetLimit/1024;error('Budget must be a whole number between 0 and 1024 KiB.');return;}budgetLimit=n*1024;error('');$('budget-content').innerHTML=budgetPanel();});
 $('search').addEventListener('input',e=>{filter=e.target.value;render();});$('category').addEventListener('change',e=>{category=e.target.value;render();});

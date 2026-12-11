@@ -66,7 +66,11 @@ function native(a,agent,cwd,all,claudeMode) {
       return state('Conditional','Not directly loaded in selected mode; an explicit import can still make it available.',SOURCES[agent]);
     }
     if(p.includes('.claude/skills/'))return state('On demand','Project skill; activation depends on scope and invocation.',SOURCES.claudeSkills);
-    if(p.includes('.claude/rules/'))return state('Conditional','Rule scope and settings affect activation; full YAML not evaluated.',SOURCES[agent]);
+    if(p.includes('.claude/rules/')) {
+      // Project rules without paths frontmatter load at launch; path-scoped rules load when matching files are read.
+      if(p.startsWith('.claude/rules/')&&!('paths' in m))return state('Expected','Project rule without paths frontmatter; documented to load at launch. Settings and version not evaluated.',SOURCES[agent]);
+      return state('Conditional',p.startsWith('.claude/rules/')?'Path-scoped rule; loads when matching files are read. Glob patterns are not evaluated.':'Nested .claude/rules discovery is not modeled.',SOURCES[agent]);
+    }
   }
   if(agent==='Cursor rules') {
     if(b==='AGENTS.md')return state(p==='AGENTS.md'?'Expected':'Conditional','Project instructions in the modeled editor rules surface; version and nested behavior vary.',SOURCES[agent]);
@@ -80,6 +84,9 @@ export function duplicateInstructions(artifacts) {
   const groups=new Map();
   for(const a of artifacts){
     if(a.kind!=='Instructions')continue;
+    // Import-only wrappers (e.g. CLAUDE.md containing just @AGENTS.md) point to guidance rather than copy it.
+    const nonblank=a.text.split(/\r?\n/).filter(line=>line.trim()).length;
+    if(nonblank&&nonblank===imports(a).length)continue;
     const text=a.text.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
     if(!text.trim())continue;
     if(!groups.has(text))groups.set(text,[]);

@@ -98,3 +98,21 @@ test('other agents receive size breakdown, not a fictional limit; model and audi
  assert.equal(contextBudget(m,'Cursor rules').codex,null);assert.equal(JSON.stringify(m),before);
  assert.ok(!JSON.stringify(audit(m)).includes('budget'));
 });
+
+// Integration review regressions (2026-12-11).
+test('identical import-only wrappers in different directories are not duplicate instruction findings',()=>{
+ const m=analyze([file('AGENTS.md','Root guide'),file('CLAUDE.md','@AGENTS.md\n'),file('src/AGENTS.md','Src guide'),file('src/CLAUDE.md','﻿@AGENTS.md\r\n')]);
+ assert.equal(m.warnings.filter(w=>w.relatedPaths).length,0);
+ // A wrapper that also carries its own prose is real duplicated text.
+ const n=analyze([file('CLAUDE.md','@AGENTS.md\nShared rule'),file('src/CLAUDE.md','@AGENTS.md\nShared rule')]);
+ assert.equal(n.warnings.filter(w=>w.relatedPaths).length,1);
+});
+test('Claude project rules without paths frontmatter are expected at launch; path-scoped and nested rules stay conditional',()=>{
+ // Source: https://code.claude.com/docs/en/memory (reviewed 2026-12-11): rules without paths load at launch; paths-scoped rules load on matching file reads.
+ const m=analyze([file('.claude/rules/style.md','Use tabs.'),file('.claude/rules/api.md','---\npaths:\n  - "src/api/**"\n---\nValidate input.'),file('.claude/rules/inline.md','---\npaths: src/**\n---\nx'),file('pkg/.claude/rules/nested.md','Nested rule.')]);
+ assert.equal(get(m,'.claude/rules/style.md','Claude Code').status,'Expected');
+ assert.equal(get(m,'.claude/rules/api.md','Claude Code').status,'Conditional');
+ assert.equal(get(m,'.claude/rules/inline.md','Claude Code').status,'Conditional');
+ assert.equal(get(m,'pkg/.claude/rules/nested.md','Claude Code').status,'Conditional');
+ assert.equal(get(m,'.claude/rules/style.md','Codex').status,'On demand');
+});

@@ -41,8 +41,9 @@ function render(){
 }
 function reset(name,next,note){files=next;project=name;scanNote=note;selected='AGENTS.md';$('scope').value='';$('search').value='';filter='';category='All';$('category').value='All';render();}
 function error(e){$('error').textContent=String(e.message||e);}
-$('agents').addEventListener('click',e=>{const b=e.target.closest('[data-agent]');if(b){agent=b.dataset.agent;render();}});
-for(const id of ['map','matrix'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-path]');if(b){selected=b.dataset.path;render();}});
+// render() replaces these controls; return focus to the re-rendered equivalent so keyboard users keep their place.
+$('agents').addEventListener('click',e=>{const b=e.target.closest('[data-agent]');if(b){agent=b.dataset.agent;render();$('agents').querySelector(`[data-agent="${CSS.escape(agent)}"]`)?.focus();}});
+for(const id of ['map','matrix'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-path]');if(b){selected=b.dataset.path;render();$(id).querySelector(`[data-path="${CSS.escape(selected)}"]`)?.focus();}});
 for(const id of ['inspector','warnings','doctor','budget'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-context-path]');if(!b)return;selected=b.dataset.contextPath;filter='';category='All';$('search').value='';$('category').value='All';render();$('inspector').querySelector('h2')?.focus();});
 $('budget-limit').addEventListener('change',()=>{const n=$('budget-limit').valueAsNumber;if(!Number.isInteger(n)||n<0||n>1024){$('budget-limit').value=budgetLimit/1024;error('Budget must be a whole number between 0 and 1024 KiB.');return;}budgetLimit=n*1024;error('');$('budget-content').innerHTML=budgetPanel();});
 $('search').addEventListener('input',e=>{filter=e.target.value;render();});$('category').addEventListener('change',e=>{category=e.target.value;render();});
