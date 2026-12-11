@@ -3,7 +3,6 @@ import {analyze,kind,metadata,imports,audit,MAX_BYTES,setupAdvice,contextBudget,
 const file=(path,text='guide')=>({path,text});const get=(m,p,a='Codex')=>m.artifacts.find(x=>x.path===p).links[a];
 test('recognized paths and traversal rejection',()=>{assert.equal(kind('docs/intro.md'),'Knowledge');assert.equal(kind('../AGENTS.md'),null);assert.equal(kind('.env'),null);assert.equal(kind('node_modules/x/AGENTS.md'),null);assert.equal(kind('a/.claude/skills/x/SKILL.md'),'Skill');});
 test('Codex directory scope and override',()=>{const m=analyze(DEMO,{cwd:'src/ui'});assert.equal(get(m,'AGENTS.md').status,'Expected');assert.equal(get(m,'src/ui/AGENTS.md').status,'Skipped');assert.equal(get(m,'src/ui/AGENTS.override.md').status,'Expected');assert.equal(get(analyze(DEMO),'src/ui/AGENTS.md').status,'Conditional');});
-test('empty override does not shadow',()=>{assert.equal(get(analyze([file('AGENTS.md'),file('AGENTS.override.md',' ')]),'AGENTS.md').status,'Expected');});
 test('Claude fallback mode and both mode',()=>{const a=[file('AGENTS.md'),file('CLAUDE.md')];assert.equal(get(analyze(a),'AGENTS.md','Claude Code').status,'Conditional');assert.equal(get(analyze(a,{claudeMode:'both'}),'AGENTS.md','Claude Code').status,'Expected');assert.equal(get(analyze(a.slice(0,1)),'AGENTS.md','Claude Code').status,'Expected');});
 test('Claude hidden instruction path',()=>{assert.equal(get(analyze([file('.claude/CLAUDE.md')]),'.claude/CLAUDE.md','Claude Code').status,'Expected');});
 test('Claude imports and missing target',()=>{const m=analyze(DEMO);assert.equal(get(m,'docs/architecture.md','Claude Code').status,'Expected');assert.ok(m.warnings.some(w=>w.message.includes('missing.md')));assert.equal(get(m,'docs/product.md','Claude Code').status,'On demand');});
@@ -115,4 +114,44 @@ test('Claude project rules without paths frontmatter are expected at launch; pat
  assert.equal(get(m,'.claude/rules/inline.md','Claude Code').status,'Conditional');
  assert.equal(get(m,'pkg/.claude/rules/nested.md','Claude Code').status,'Conditional');
  assert.equal(get(m,'.claude/rules/style.md','Codex').status,'On demand');
+});
+
+// Codex selects one instruction file per directory by existence (AGENTS.override.md, then AGENTS.md) and reads it afterwards.
+// Source: openai/codex codex-rs/core/src/agents_md.rs at ec29bc224d01685e84c0886f2aa2b204bfa5db63, L379-L394 and L198-L208.
+test('an existing empty or whitespace-only AGENTS.override.md shadows AGENTS.md in its directory',()=>{
+ for(const empty of ['',' ','\n\t\n']){
+  const m=analyze([file('AGENTS.md','root guide'),file('AGENTS.override.md',empty)]);
+  assert.equal(get(m,'AGENTS.md').status,'Skipped');
+  assert.match(get(m,'AGENTS.md').reason,/AGENTS\.override\.md exists/);
+  assert.equal(get(m,'AGENTS.override.md').status,'Skipped');
+  assert.match(get(m,'AGENTS.override.md').reason,/still shadows AGENTS\.md/);
+ }
+});
+test('override shadowing is per directory and only inside the selected scope',()=>{
+ const files=[file('AGENTS.md','root'),file('src/AGENTS.md','src'),file('src/AGENTS.override.md',''),file('lib/AGENTS.md','lib')];
+ const m=analyze(files,{cwd:'src'});
+ assert.equal(get(m,'AGENTS.md').status,'Expected');
+ assert.equal(get(m,'src/AGENTS.md').status,'Skipped');
+ assert.equal(get(m,'src/AGENTS.override.md').status,'Skipped');
+ assert.equal(get(m,'lib/AGENTS.md').status,'Conditional');
+ // Outside the selected scope both stay Conditional; shadowing is not reported for directories Codex does not visit.
+ const root=analyze(files);
+ assert.equal(get(root,'src/AGENTS.md').status,'Conditional');
+ assert.equal(get(root,'src/AGENTS.override.md').status,'Conditional');
+ // A nonempty override still wins and an empty AGENTS.md without an override is still skipped.
+ assert.equal(get(analyze([file('AGENTS.md','a'),file('AGENTS.override.md','b')]),'AGENTS.md').status,'Skipped');
+ assert.equal(get(analyze([file('AGENTS.md',' ')]),'AGENTS.md').status,'Skipped');
+});
+test('budget and Doctor stay consistent when an empty override shadows AGENTS.md',()=>{
+ const m=analyze([file('AGENTS.md','root guide'),file('AGENTS.override.md',''),file('src/AGENTS.md','src')],{cwd:'src'});
+ const c=contextBudget(m,'Codex').codex;
+ assert.deepEqual(c.entries.map(e=>e.path),['src/AGENTS.md']);
+ assert.equal(c.requested,3);
+ const advice=setupAdvice(m,'Codex');
+ assert.equal(advice.status,'Review existing setup');
+ assert.equal(advice.draft,null);
+ assert.deepEqual(advice.paths,['AGENTS.md','AGENTS.override.md','src/AGENTS.md']);
+ // Other agents are unaffected by the Codex override.
+ assert.equal(get(m,'AGENTS.md','Claude Code').status,'Expected');
+ assert.equal(get(m,'AGENTS.md','Cursor rules').status,'Expected');
 });

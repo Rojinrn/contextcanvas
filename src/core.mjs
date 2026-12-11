@@ -94,9 +94,17 @@ function native(a, agent, cwd, all, claudeMode) {
   if (agent === 'Codex') {
     if (/^AGENTS(?:\.override)?\.md$/.test(b)) {
       if (!scope) return state('Conditional', 'Outside the selected working directory ancestry.', SOURCES.Codex);
-      if (!a.text.trim()) return state('Skipped', 'Empty instruction file.', SOURCES.Codex);
-      if (b === 'AGENTS.md' && all.some(x => x.path === (dir ? dir + '/' : '') + 'AGENTS.override.md' && x.text.trim())) {
-        return state('Skipped', 'Nonempty AGENTS.override.md takes precedence here.', SOURCES.Codex);
+      // Codex picks one file per directory by existence (override first) and reads its content afterwards,
+      // so an existing empty override still shadows AGENTS.md. See docs/RULES.md (pinned Codex source).
+      if (!a.text.trim()) {
+        return state(
+          'Skipped',
+          b === 'AGENTS.override.md' ? 'Empty instruction file. Codex selects files by existence, so it still shadows AGENTS.md in this directory.' : 'Empty instruction file.',
+          SOURCES.Codex
+        );
+      }
+      if (b === 'AGENTS.md' && all.some(x => x.path === (dir ? dir + '/' : '') + 'AGENTS.override.md')) {
+        return state('Skipped', 'AGENTS.override.md exists here and takes precedence, even when it is empty.', SOURCES.Codex);
       }
       return state('Expected', 'Repository instruction on the selected directory chain; byte budget and external settings not evaluated.', SOURCES.Codex);
     }
