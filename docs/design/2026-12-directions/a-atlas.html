@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Context Atlas · ContextCanvas direction A (prototype)</title>
+<style>
+/* Tokens name the cartographic world: paper, ink, district boundary, route, controlled territory. */
+:root{
+  --paper:#f6f7f4; --paper-sunk:#eceee8; --ink:#1c2630; --ink-soft:#4f5c68; --boundary:#97a3ab;
+  --route:#a3205f; --territory:#f1d7e4; --hatch:#a3205f; --focus:#1f5fbf;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:"Avenir Next",Avenir,"Segoe UI",Candara,"Helvetica Neue",sans-serif;
+  --mono:"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not(.light){
+  --paper:#0f1924; --paper-sunk:#14212e; --ink:#e2e8ed; --ink-soft:#a9b5bf; --boundary:#4f6070;
+  --route:#ee86c0; --territory:#43203a; --hatch:#ee86c0; --focus:#8cb6ff; color-scheme:dark}}
+:root.dark{--paper:#0f1924; --paper-sunk:#14212e; --ink:#e2e8ed; --ink-soft:#a9b5bf; --boundary:#4f6070;
+  --route:#ee86c0; --territory:#43203a; --hatch:#ee86c0; --focus:#8cb6ff; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;text-size-adjust:100%}
+body{margin:0;touch-action:manipulation;background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans)}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+a{color:inherit;text-decoration-color:var(--boundary);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--route)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Title cartouche: the sheet's name, its edition (agent) and its area (scope). */
+.cartouche{display:grid;grid-template-columns:auto 1fr auto;gap:12px 32px;align-items:end;padding:20px 28px 14px;border-bottom:1px solid var(--boundary)}
+.mark{display:flex;gap:10px;align-items:center;font-weight:600;letter-spacing:-.01em}
+.mark svg{flex:none}
+.sheet-title{margin:0;font:400 28px/1.1 var(--serif);letter-spacing:-.015em}
+.sheet-title em{font-style:italic;color:var(--ink-soft)}
+.controls{display:flex;flex-wrap:wrap;gap:18px;align-items:end;justify-content:flex-end}
+.field{display:grid;gap:4px}
+.field>span{font:italic 13px/1 var(--serif);color:var(--ink-soft)}
+.edition{display:flex;border:1px solid var(--ink);}
+.edition button{min-height:40px;padding:0 14px;border:0;background:transparent;cursor:pointer}
+.edition button+button{border-left:1px solid var(--ink)}
+.edition button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+select{min-height:40px;padding:0 10px;border:1px solid var(--ink);background:var(--paper);border-radius:0}
+.tool{min-height:40px;padding:0 12px;border:1px solid var(--boundary);background:transparent;cursor:pointer}
+.tool:disabled{color:var(--ink-soft);cursor:not-allowed;border-style:dashed}
+.change{grid-column:1/-1;margin:0;min-height:22px;font:italic 14px/1.5 var(--serif);color:var(--ink-soft)}
+.change b{font-style:normal;font-family:var(--sans);font-weight:600;color:var(--route)}
+
+/* Sheet and gazetteer: the map leads; the gazetteer explains one place. */
+.atlas{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;align-items:start}
+.sheet{padding:18px 20px 8px 28px;min-width:0}
+#map{display:block;width:100%;height:auto;max-height:calc(100vh - 190px)}
+.compiled{margin:6px 0 0;font:italic 13px/1.4 var(--serif);color:var(--ink-soft);max-width:72ch}
+.gazetteer{position:sticky;top:0;max-height:100vh;overflow:auto;padding:22px 28px 28px;border-left:1px solid var(--boundary)}
+:is(.gazetteer,.inline-entry) .g-path{margin:0;font:13px/1.3 var(--mono);color:var(--ink-soft)}
+:is(.gazetteer,.inline-entry) h2{margin:2px 0 10px;font:400 30px/1.1 var(--serif);letter-spacing:-.015em;overflow-wrap:anywhere}
+.facts{display:flex;gap:22px;margin:0 0 16px}
+.facts div{display:grid}.facts dt{font:italic 13px/1.2 var(--serif);color:var(--ink-soft)}.facts dd{margin:0;font-variant-numeric:tabular-nums}
+.verdict{padding:14px 0;border-top:1px solid var(--boundary);border-bottom:1px solid var(--boundary)}
+.verdict .v-head{display:flex;gap:10px;align-items:center;font-size:17px}
+.verdict p{margin:8px 0 0;max-width:46ch;text-wrap:pretty}
+.src{font-size:13px;color:var(--ink-soft)}
+:is(.gazetteer,.inline-entry) h3{margin:18px 0 6px;font:italic 400 17px/1.2 var(--serif)}
+.editions{list-style:none;margin:0;padding:0}
+.editions li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dotted var(--boundary)}
+.editions button{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:var(--boundary);text-underline-offset:3px}
+.editions button:focus-visible{outline:2px solid var(--focus)}
+.routes{list-style:none;margin:0;padding:0}
+.routes li{padding:4px 0}
+.routes .missing{color:var(--route)}
+:is(.gazetteer,.inline-entry) pre{margin:8px 0 0;padding:12px;background:var(--paper-sunk);font:12.5px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.sw{display:inline-block;width:18px;height:12px;vertical-align:-1px;flex:none}
+
+/* Margin band: notes, scale, survey note. Uneven widths on purpose: notes matter most. */
+.margin{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:28px;padding:18px 28px 22px;border-top:1px solid var(--boundary)}
+.margin h2{margin:0 0 8px;font:italic 400 19px/1.2 var(--serif)}
+.notes{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.notes li{display:grid;grid-template-columns:26px 1fr;gap:10px}
+.key{display:inline-grid;place-items:center;width:24px;height:24px;border:1.5px solid var(--route);border-radius:50%;color:var(--route);font:600 13px/1 var(--sans)}
+.notes button{all:unset;cursor:pointer;font-weight:600;text-decoration:underline;text-decoration-color:var(--boundary);text-underline-offset:3px}
+.notes button:focus-visible{outline:2px solid var(--focus)}
+.notes .kind{font:italic 13px/1 var(--serif);color:var(--ink-soft)}
+.notes p{margin:2px 0 0;max-width:62ch}
+.scale svg{display:block;width:100%;max-width:420px;height:auto}
+.scale p,.survey p{margin:6px 0 0;max-width:46ch;font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;list-style:none;margin:10px 0 0;padding:0;font-size:13px}
+.legend li{display:flex;gap:7px;align-items:center}
+
+/* Index of places: the cross-agent table, read like a gazetteer index. */
+.index{padding:6px 28px 40px}
+.index h2{margin:0 0 8px;font:italic 400 19px/1.2 var(--serif)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--paper-sunk);vertical-align:middle}
+thead th{font:italic 400 14px/1.2 var(--serif);color:var(--ink-soft);border-bottom:1px solid var(--boundary)}
+th.now,td.now{background:color-mix(in srgb,var(--territory) 45%,transparent)}
+td .cell{display:flex;gap:7px;align-items:center}
+.place{all:unset;cursor:pointer;font-family:var(--mono);font-size:13px}
+.place:focus-visible{outline:2px solid var(--focus)}
+
+/* Map drawing */
+.district rect{fill:none;stroke:var(--boundary);stroke-width:1;stroke-dasharray:10 4 2 4}
+.district text{font:italic 15px var(--serif);fill:var(--ink-soft);letter-spacing:.02em}
+.parcel{cursor:pointer}
+.parcel text{font:600 13.5px var(--sans);fill:var(--ink)}
+.parcel .st{font:italic 12.5px var(--serif);font-weight:400;fill:var(--ink-soft)}
+.parcel:focus{outline:none}
+.parcel:focus-visible .frame,.parcel.sel .frame{stroke:var(--ink);stroke-width:3}
+.parcel.sel .halo{display:block}
+.halo{display:none;fill:none;stroke:var(--ink);stroke-width:1}
+.route{fill:none;stroke:var(--route);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.spur{stroke:var(--route);stroke-width:1.5}
+.stop{fill:var(--route)}
+.gate{font:italic 13px var(--serif);fill:var(--route)}
+.import{fill:none;stroke:var(--route);stroke-width:1.6;stroke-dasharray:5 4}
+.import.faint{stroke:var(--boundary);stroke-width:1}
+.cross{stroke:var(--route);stroke-width:1.6;fill:none}
+.cwd{font:italic 13px var(--serif);fill:var(--route)}
+.notekey circle{fill:var(--paper);stroke:var(--route);stroke-width:1.5}
+.notekey text{font:600 12px var(--sans);fill:var(--route);text-anchor:middle}
+.delta{font:700 15px var(--sans);fill:var(--route)}
+.phantom .frame{fill:none;stroke:var(--route);stroke-dasharray:3 3}
+@media (prefers-reduced-motion:no-preference){.route.draw{animation:draw .28s cubic-bezier(.23,1,.32,1) both}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+
+/* Strip map: on narrow screens the sheet becomes a route strip from root to working directory. */
+#strip{display:none;list-style:none;margin:0;padding:0}
+.stage{position:relative;padding:4px 0 10px 26px}
+.stage::before{content:"";position:absolute;left:8px;top:0;bottom:0;width:3px;background:var(--route)}
+.stage.off::before{background:none;border-left:1px dashed var(--boundary);width:0}
+.stage>h3{margin:6px 0 6px;font:italic 400 17px/1.2 var(--serif)}
+.stage>h3::before{content:"";position:absolute;left:3px;margin-top:5px;width:13px;height:13px;border-radius:50%;background:var(--paper);border:3px solid var(--route)}
+.stage.off>h3::before{border:1px solid var(--boundary);width:9px;height:9px;left:5px}
+.row{display:flex;gap:10px;align-items:center;width:100%;min-height:48px;padding:6px 8px;border:0;border-bottom:1px solid var(--paper-sunk);background:transparent;text-align:left;cursor:pointer}
+.row .nm{font-weight:600;flex:1;overflow-wrap:anywhere}
+.row .sw{width:26px;height:18px}
+.row[aria-expanded=true]{background:var(--paper-sunk)}
+.inline-entry{padding:4px 8px 14px}
+.inline-entry h2{font-size:22px}
+
+@media (max-width:1100px){.atlas{grid-template-columns:1fr}.gazetteer{position:static;max-height:none;border-left:0;border-top:1px solid var(--boundary)}.margin{grid-template-columns:1fr 1fr}.notes-wrap{grid-column:1/-1}}
+@media (max-width:760px){
+  .cartouche{grid-template-columns:1fr;padding:14px 16px 10px;gap:10px}
+  .sheet-title{font-size:22px}
+  .controls{justify-content:flex-start;gap:10px}
+  .edition{width:100%}.edition button{flex:1;padding:0 6px}
+  .field{flex:1}.field.scope{min-width:150px}
+  .tools{display:none}
+  #map{display:none}#strip{display:block}
+  .sheet{padding:10px 16px}
+  .gazetteer{display:none}
+  .margin{grid-template-columns:1fr;padding:16px}
+  .index{display:none}
+}
+
+/* README hero frame (?frame=hero): one composition, 1280×640. */
+body.hero{width:1280px;height:640px;overflow:hidden}
+body.hero .cartouche,body.hero .margin,body.hero .index,body.hero .gazetteer,body.hero .compiled{display:none}
+body.hero{position:relative}
+body.hero .atlas{display:block}
+.hero-copy{display:none}
+body.hero .sheet{position:static;padding:0}
+body.hero .hero-copy{display:block;position:absolute;left:56px;top:70px;width:390px}
+body.hero #map{position:absolute;left:470px;top:84px;width:790px;max-height:none}
+.hero-copy h1{margin:22px 0 16px;font:400 46px/1.04 var(--serif);letter-spacing:-.025em;text-wrap:balance}
+.hero-copy p{margin:0 0 12px;font-size:17px;max-width:34ch}
+.hero-copy .small{font:italic 14px/1.4 var(--serif);color:var(--ink-soft)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs"></svg>
+<header class="cartouche">
+  <div>
+    <div class="mark" aria-label="ContextCanvas">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="1.5" width="23" height="23" fill="none" stroke="currentColor" stroke-dasharray="6 2 1.5 2"/><rect x="8" y="9" width="11" height="9" fill="var(--territory)" stroke="currentColor" stroke-width="1.4"/><path d="M4 4 V13 H8" fill="none" stroke="var(--route)" stroke-width="2"/></svg>
+      ContextCanvas
+    </div>
+    <h1 class="sheet-title">Context atlas of <em>synthetic demo</em></h1>
+  </div>
+  <div></div>
+  <div class="controls">
+    <div class="field"><span id="ed-label">Agent</span>
+      <div class="edition" role="group" aria-labelledby="ed-label" id="edition"></div></div>
+    <label class="field scope"><span>Working directory</span>
+      <select id="scope"><option value=".">project root</option><option value="src/ui">src/ui</option></select></label>
+    <div class="field tools"><span>Project</span><div style="display:flex;gap:6px">
+      <button class="tool" disabled title="Prototype: the synthetic demo only">Open folder</button>
+      <button class="tool" id="export">Export audit</button></div></div>
+  </div>
+  <p class="change" id="change" aria-live="polite"></p>
+</header>
+
+<div class="atlas">
+  <section class="sheet" aria-label="Context map">
+    <div class="hero-copy">
+      <div class="mark"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="1.5" width="23" height="23" fill="none" stroke="currentColor" stroke-dasharray="6 2 1.5 2"/><rect x="8" y="9" width="11" height="9" fill="var(--territory)" stroke="currentColor" stroke-width="1.4"/><path d="M4 4 V13 H8" fill="none" stroke="var(--route)" stroke-width="2"/></svg>ContextCanvas</div>
+      <h1>See what your coding agent will read before it reads it.</h1>
+      <p>A local map of AGENTS.md, CLAUDE.md, rules and skills for Codex, Claude Code and Cursor. Every prediction cites the rule behind it.</p>
+      <p class="small">Synthetic demo shown. Predictions from documented rules, not records of a session.</p>
+    </div>
+    <svg id="map" viewBox="0 0 1000 600" role="group" aria-label="Map of the project: folders as districts, files as parcels"></svg>
+    <ol id="strip" aria-label="Route from project root to working directory"></ol>
+    <p class="compiled">Compiled from documented loading rules; each entry cites its source. A prediction, not a record of a session.</p>
+  </section>
+  <aside class="gazetteer" id="gazetteer" aria-label="Selected file" aria-live="polite"></aside>
+</div>
+
+<section class="margin">
+  <div class="notes-wrap"><h2>Findings</h2><ol class="notes" id="notes"></ol></div>
+  <div class="scale"><h2>Budget: predicted load</h2><div id="scale"></div></div>
+  <div class="survey"><h2>Context Doctor</h2><div id="survey"></div><ul class="legend" id="legend" aria-label="Map legend"></ul></div>
+</section>
+
+<section class="index"><h2>All files by agent</h2>
+  <table><caption class="vh">Predicted status of every file for each agent</caption><thead id="ihead"></thead><tbody id="ibody"></tbody></table>
+</section>
+
+<script src="scenario.js"></script>
+<script src="proto.js"></script>
+<script>
+const {S, params, STATUS_HELP, esc, dir, base, bytes, host, scope, file, refsFrom, refsTo, notes, exportAudit, reduceMotion} = CC;
+if (params.get('theme')) document.documentElement.classList.add(params.get('theme'));
+if (params.get('frame') === 'hero') document.body.classList.add('hero');
+
+const state = {agent: params.get('agent') || 'Codex', scope: params.get('scope') || 'src/ui', selected: params.get('file') || 'src/ui/AGENTS.md', prev: null, open: null};
+
+// Hand-placed districts for the demo sheet. A production version needs a deterministic layout (see report).
+const DISTRICTS = {
+  '': {x: 20, y: 20, w: 960, h: 560, label: 'project root', origin: [52, 64], maxX: 530},
+  'docs': {x: 560, y: 60, w: 400, h: 160, label: 'docs'},
+  'src': {x: 44, y: 268, w: 476, h: 296, label: 'src'},
+  'src/ui': {x: 72, y: 316, w: 424, h: 222, label: 'src/ui'},
+  '.agents/skills/release': {x: 560, y: 248, w: 190, h: 136, label: '.agents/skills/release'},
+  '.claude/skills/review': {x: 770, y: 248, w: 190, h: 136, label: '.claude/skills/review'},
+  '.cursor/rules': {x: 560, y: 410, w: 400, h: 154, label: '.cursor/rules'}
+};
+const LOOK = {
+  'Expected': {fill: 'var(--territory)', stroke: 'var(--ink)', sw: 1.6, dash: '', word: 'expected'},
+  'Conditional': {fill: 'url(#hatch)', stroke: 'var(--ink)', sw: 1, dash: '', word: 'conditional'},
+  'On demand': {fill: 'var(--paper)', stroke: 'var(--route)', sw: 1.5, dash: '2 3', word: 'on demand'},
+  'Not auto-loaded': {fill: 'var(--paper)', stroke: 'var(--boundary)', sw: 1, dash: '', word: ''},
+  'Skipped': {fill: 'url(#ruin)', stroke: 'var(--ink-soft)', sw: 1, dash: '6 3', word: 'skipped'},
+  'Unknown': {fill: 'url(#stipple)', stroke: 'var(--ink-soft)', sw: 1, dash: '1 3', word: 'unknown'}
+};
+const DEFS = `<defs>
+  <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--paper)"/><line x1="0" y1="0" x2="0" y2="7" stroke="var(--hatch)" stroke-width="1.6"/></pattern>
+  <pattern id="ruin" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="var(--paper-sunk)"/><path d="M0 0L9 9M9 0L0 9" stroke="var(--boundary)" stroke-width=".8"/></pattern>
+  <pattern id="stipple" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="var(--paper)"/><circle cx="3" cy="3" r=".9" fill="var(--ink-soft)"/></pattern>
+</defs>`;
+const swatch = (status, w = 18, h = 12) => { const l = LOOK[status];
+  return `<svg class="sw" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect x=".75" y=".75" width="${w - 1.5}" height="${h - 1.5}" fill="${l.fill}" stroke="${l.stroke}" stroke-width="${l.sw}" stroke-dasharray="${l.dash}"/></svg>`; };
+
+function layout() {
+  const pos = {};
+  const byDir = {};
+  for (const f of scope(state.scope).files) (byDir[dir(f.path)] ??= []).push(f);
+  byDir['docs'].push({path: 'docs/missing.md', phantom: true, bytes: 40});
+  for (const [d, files] of Object.entries(byDir)) {
+    const box = DISTRICTS[d];
+    let [x, y] = box.origin || [box.x + 16, box.y + 38];
+    const maxX = box.maxX || box.x + box.w - 16;
+    for (const f of files) {
+      const w = Math.round(Math.max(84 + Math.sqrt(f.bytes) * 6.5, base(f.path).length * 8.6 + 26));
+      if (x + w > maxX) { x = (box.origin || [box.x + 16])[0]; y += 74; }
+      pos[f.path] = {x, y, w, h: 56};
+      x += w + 14;
+    }
+  }
+  return pos;
+}
+
+function drawMap() {
+  const sc = scope(state.scope), agent = state.agent, pos = layout();
+  const noteList = notes(state.scope, agent);
+  const keyOf = {}; noteList.forEach((n, i) => { if (n.path && !keyOf[n.path]) keyOf[n.path] = i + 1; });
+  if (sc.references.some(r => r.status !== 'Found')) keyOf['docs/missing.md'] = keyOf['CLAUDE.md'];
+  let out = '';
+  for (const [d, b] of Object.entries(DISTRICTS)) out += `<g class="district"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}"/><text x="${b.x + 12}" y="${b.y + 22}">${esc(b.label)}</text></g>`;
+
+  // Route: the ancestry walk from project root to the working directory.
+  const cwdBox = DISTRICTS[state.scope === '.' ? '' : state.scope];
+  const cross = state.scope === '.' ? [300, 238] : [cwdBox.x + cwdBox.w - 56, cwdBox.y + cwdBox.h - 40];
+  const pts = state.scope === '.' ? [[32, 52], [32, 238], cross] : [[32, 52], [32, 292], [58, 292], [58, 340], [86, 340], [86, cross[1]], cross];
+  out += `<path class="route${reduceMotion() || !state.routeChanged ? '' : ' draw'}" pathLength="1" stroke-dasharray="1" d="M${pts.map(p => p.join(' ')).join(' L')}"/>`;
+  out += `<g class="cross" aria-hidden="true"><circle cx="${cross[0]}" cy="${cross[1]}" r="9"/><path d="M${cross[0] - 15} ${cross[1]}h30M${cross[0]} ${cross[1] - 15}v30"/></g><text class="cwd" x="${cross[0] - 12}" y="${cross[1] + 30}" text-anchor="end">working directory</text>`;
+
+  // Imports: Claude reads @path imports; other editions show them faintly for orientation.
+  for (const r of sc.references) {
+    const a = pos[r.from], t = pos[r.to] || pos['docs/missing.md']; if (!a || !t) continue;
+    const x1 = a.x + a.w / 2, y1 = a.y + a.h, back = t.x < a.x;
+    const x2 = back ? t.x + t.w / 2 : t.x, y2 = back ? t.y + t.h : t.y + t.h / 2;
+    out += `<path class="import${agent === 'Claude Code' ? '' : ' faint'}" d="M${x1} ${y1} C${x1} ${y1 + 60}, ${back ? x2 : x2 - 80} ${back ? y2 + 60 : y2}, ${x2} ${y2}"/>`;
+  }
+  // Parcels
+  for (const f of [...sc.files, {path: 'docs/missing.md', phantom: true}]) {
+    const p = pos[f.path]; if (!p) continue;
+    const status = f.phantom ? null : f.links[agent].status, l = status && LOOK[status];
+    const sel = state.selected === f.path ? ' sel' : '';
+    const label = f.phantom ? 'docs/missing.md, imported by CLAUDE.md but not in the project' : `${f.path}, ${status} for ${agent}`;
+    out += `<g class="parcel${f.phantom ? ' phantom' : ''}${sel}" data-path="${esc(f.path)}" tabindex="0" role="button" aria-label="${esc(label)}">`
+      + `<rect class="halo" x="${p.x - 5}" y="${p.y - 5}" width="${p.w + 10}" height="${p.h + 10}"/>`
+      + (f.phantom ? `<rect class="frame" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}"/>`
+        : `<rect class="frame" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${l.fill}" stroke="${l.stroke}" stroke-width="${l.sw}" stroke-dasharray="${l.dash}"/>`)
+      + `<text x="${p.x + 10}" y="${p.y + 23}">${esc(base(f.path))}</text>`
+      + `<text class="st" x="${p.x + 10}" y="${p.y + 43}">${f.phantom ? 'not in project' : esc(l.word)}</text>`
+      + '</g>';
+    if (keyOf[f.path]) out += `<g class="notekey" aria-hidden="true"><circle cx="${p.x + p.w}" cy="${p.y}" r="11"/><text x="${p.x + p.w}" y="${p.y + 4}">${keyOf[f.path]}</text></g>`;
+    if (state.prev && !f.phantom) {
+      const was = f.links[state.prev].status === 'Expected', now = status === 'Expected';
+      if (was !== now) out += `<text class="delta" x="${p.x + p.w - 18}" y="${p.y + p.h - 10}" aria-hidden="true">${now ? '+' : '−'}</text>`;
+    }
+  }
+  document.getElementById('map').innerHTML = out;
+}
+
+function drawStrip() {
+  const sc = scope(state.scope), agent = state.agent;
+  const keyOf = {}; notes(state.scope, agent).forEach((n, i) => { if (n.path && !keyOf[n.path]) keyOf[n.path] = i + 1; });
+  const route = state.scope === '.' ? [''] : ['', 'src', 'src/ui'];
+  const dirs = [...new Set(sc.files.map(f => dir(f.path)))];
+  const off = dirs.filter(d => !route.includes(d));
+  const stage = (d, isOff) => {
+    const files = sc.files.filter(f => dir(f.path) === d);
+    return `<li class="stage${isOff ? ' off' : ''}"><h3>${esc(d || 'project root')}${d === (state.scope === '.' ? '' : state.scope) ? ', working directory' : ''}</h3>`
+      + (files.length ? files.map(f => `<button class="row" data-path="${esc(f.path)}" aria-expanded="${state.open === f.path}">${swatch(f.links[agent].status, 26, 18)}<span class="nm">${esc(base(f.path))}</span>${keyOf[f.path] ? `<span class="key" aria-label="note ${keyOf[f.path]}">${keyOf[f.path]}</span>` : ''}<span class="st">${esc(f.links[agent].status)}</span></button>`
+        + (state.open === f.path ? `<div class="inline-entry" id="entry-${esc(f.path)}" tabindex="-1">${entry(f.path)}</div>` : '')).join('') : '<p class="compiled">No context files here.</p>')
+      + '</li>';
+  };
+  document.getElementById('strip').innerHTML = route.map(d => stage(d, false)).join('') + off.map(d => stage(d, true)).join('');
+}
+
+function entry(path) {
+  const f = file(state.scope, path), agent = state.agent;
+  if (!f) return `<p class="g-path">docs/</p><h2>missing.md</h2><div class="verdict"><p>CLAUDE.md imports this path, but it is not in the scanned project. Claude cannot load what does not exist.</p></div>`;
+  const link = f.links[agent];
+  const out = refsFrom(state.scope, path), inc = refsTo(state.scope, path);
+  const text = S.texts[path] || '';
+  return `<p class="g-path">${esc(dir(path) ? dir(path) + '/' : 'project root')}</p><h2>${esc(base(path))}</h2>`
+    + `<dl class="facts"><div><dt>Kind</dt><dd>${esc(f.kind)}</dd></div><div><dt>Size</dt><dd>${bytes(f.bytes)}</dd></div></dl>`
+    + `<div class="verdict"><div class="v-head">${swatch(link.status, 26, 18)}<span><strong>${esc(link.status)}</strong> for ${esc(agent)}</span></div>`
+    + `<p>${esc(link.reason)}</p><p class="src">Rule source: <a href="${esc(link.source)}" rel="noreferrer">${esc(host(link.source))}</a></p></div>`
+    + `<h3>Other agents</h3><ul class="editions">${S.agents.filter(a => a !== agent).map(a => `<li><button data-agent="${esc(a)}">${esc(a)}</button><span>${swatch(f.links[a].status)} ${esc(f.links[a].status)}</span></li>`).join('')}</ul>`
+    + (out.length || inc.length ? `<h3>Routes</h3><ul class="routes">${out.map(r => `<li class="${r.status === 'Found' ? '' : 'missing'}">Imports ${esc(r.to)} on line ${r.line}${r.status === 'Found' ? '' : ', not in project'}</li>`).join('')}${inc.map(r => `<li>Imported by ${esc(r.from)} on line ${r.line}</li>`).join('')}</ul>` : '')
+    + `<h3>Text</h3><pre>${esc(text)}</pre>`;
+}
+
+function drawSide() {
+  document.getElementById('gazetteer').innerHTML = entry(state.selected);
+  const agent = state.agent, sc = scope(state.scope);
+  const list = notes(state.scope, agent);
+  document.getElementById('notes').innerHTML = list.map((n, i) => `<li><span class="key" aria-hidden="true">${i + 1}</span><div>`
+    + `<span class="kind">${n.type === 'finding' ? 'Finding' : 'Skipped file'}</span><br><button data-path="${esc(n.path || '')}">${esc(n.path || 'Workspace')}</button>`
+    + `<p>${esc(n.type === 'finding' ? n.text.replace('Unresolved or outside scanned scope: @', 'Imports a path that is not in the project: ') : n.text)}</p></div></li>`).join('')
+    || '<li>No notes for this edition.</li>';
+
+  // Scale bar: loaded files in load order as alternating segments, like a map scale.
+  const loaded = agent === 'Codex' && sc.budget.Codex.codex ? sc.budget.Codex.codex.entries
+    : sc.files.filter(f => f.links[agent].status === 'Expected').sort((a, b) => a.path.split('/').length - b.path.split('/').length || a.path.localeCompare(b.path));
+  const total = loaded.reduce((s, f) => s + f.bytes, 0), max = Math.max(100, Math.ceil(total / 100) * 100), W = 400, k = W / max;
+  let x = 0, segs = '';
+  loaded.forEach((f, i) => { segs += `<rect x="${10 + x}" y="14" width="${f.bytes * k}" height="9" fill="${i % 2 ? 'var(--paper)' : 'var(--ink)'}" stroke="var(--ink)"><title>${esc(f.path)}: ${bytes(f.bytes)}</title></rect>`; x += f.bytes * k; });
+  const ticks = Array.from({length: max / 100 + 1}, (_, i) => `<line x1="${10 + i * 100 * k}" x2="${10 + i * 100 * k}" y1="23" y2="29" stroke="var(--ink)"/><text x="${10 + i * 100 * k}" y="42" font-size="11" text-anchor="middle" fill="var(--ink-soft)">${i * 100} B</text>`).join('');
+  document.getElementById('scale').innerHTML = `<svg viewBox="0 0 ${W + 30} 48" role="img" aria-label="${esc(agent)} predicted load: ${bytes(total)} in ${loaded.length} files">${segs}${ticks}</svg>`
+    + `<p>${esc(agent)} in ${esc(state.scope === '.' ? 'the project root' : state.scope)}: ${loaded.map(f => esc(f.path)).join(', then ') || 'nothing'} (${bytes(total)}).`
+    + (agent === 'Codex' ? ` The assumed 32 KiB Codex limit lies far beyond this scale.` : ` No byte limit is modeled for ${esc(agent)}.`) + '</p>';
+
+  const d = sc.doctor[agent];
+  document.getElementById('survey').innerHTML = `<p><strong>${esc(d.status)}.</strong> ${esc(d.message)}</p>`;
+  document.getElementById('legend').innerHTML = S.statuses.map(s => `<li title="${esc(STATUS_HELP[s])}">${swatch(s)}${esc(s)}</li>`).join('');
+
+  document.getElementById('ihead').innerHTML = `<tr><th scope="col">File</th><th scope="col">District</th>${S.agents.map(a => `<th scope="col" class="${a === agent ? 'now' : ''}">${esc(a)}</th>`).join('')}</tr>`;
+  document.getElementById('ibody').innerHTML = sc.files.map(f => `<tr><th scope="row"><button class="place" data-path="${esc(f.path)}">${esc(base(f.path))}</button></th><td>${esc(dir(f.path) || 'root')}</td>`
+    + S.agents.map(a => `<td class="${a === agent ? 'now' : ''}"><span class="cell">${swatch(f.links[a].status)}${esc(f.links[a].status)}</span></td>`).join('') + '</tr>').join('');
+
+  document.getElementById('edition').innerHTML = S.agents.map(a => `<button aria-pressed="${a === agent}" data-agent="${esc(a)}">${esc(a)}</button>`).join('');
+  document.getElementById('scope').value = state.scope;
+}
+
+function changeLine() {
+  if (!state.prev) return 'Tinted parcels are what Codex is predicted to read in src/ui. The magenta line is its walk from the project root. Switch the edition to compare agents.';
+  const files = scope(state.scope).files;
+  const joins = files.filter(f => f.links[state.prev].status !== 'Expected' && f.links[state.agent].status === 'Expected').map(f => f.path);
+  const leaves = files.filter(f => f.links[state.prev].status === 'Expected' && f.links[state.agent].status !== 'Expected').map(f => f.path);
+  return `Compared with ${esc(state.prev)}: <b>+</b> ${joins.length ? joins.map(esc).join(', ') : 'nothing'} joins; <b>−</b> ${leaves.length ? leaves.map(esc).join(', ') : 'nothing'} leaves.`;
+}
+
+document.getElementById('defs').innerHTML = DEFS;
+function render() {
+  drawMap(); drawStrip(); drawSide();
+  document.getElementById('change').innerHTML = changeLine();
+}
+
+document.addEventListener('click', e => {
+  const ag = e.target.closest('[data-agent]');
+  if (ag) { if (ag.dataset.agent !== state.agent) { state.prev = state.agent; state.agent = ag.dataset.agent; render(); } return; }
+  const row = e.target.closest('.row');
+  if (row) { state.open = state.open === row.dataset.path ? null : row.dataset.path; state.selected = row.dataset.path; render();
+    const en = document.getElementById('entry-' + row.dataset.path); if (en) en.focus({preventScroll: true}); return; }
+  const p = e.target.closest('[data-path]');
+  if (p && p.dataset.path) { state.selected = p.dataset.path; render(); document.querySelector(`#map [data-path="${CSS.escape(state.selected)}"]`)?.focus({preventScroll: true}); }
+});
+document.addEventListener('keydown', e => {
+  const p = e.target.closest?.('.parcel');
+  if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); p.dispatchEvent(new MouseEvent('click', {bubbles: true})); }
+});
+document.getElementById('scope').addEventListener('change', e => { state.scope = e.target.value; state.prev = null; state.routeChanged = true; render(); state.routeChanged = false; });
+document.getElementById('export').addEventListener('click', () => exportAudit(state.scope));
+render();
+</script>
+</body>
+</html>
