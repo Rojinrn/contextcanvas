@@ -4,7 +4,9 @@
 
 A local-first, read-only inspector for project instructions, agent skills, rules and documentation. Stop guessing which guidance is expected to load when switching between coding agents.
 
-![ContextCanvas running with the synthetic workspace](docs/assets/preview.png)
+![Initial ContextCanvas prototype with the synthetic workspace](docs/assets/preview.png)
+
+*Screenshot from v0.1; the current release candidate adds relationships, health, doctor and budget panels.*
 
 ## Why this exists
 
@@ -78,10 +80,23 @@ For the product direction and first-user validation, see [product goals](docs/PR
 
 ## Scope and next steps
 
-This is v0.1, a useful read-only prototype, not a fully compatible agent runtime. It does not evaluate global settings, project-specific plugin overrides, exact context byte limits, arbitrary YAML, all Markdown imports, permissions, semantic conflicts or actual session reads. Browser folder selection depends on browser/platform behavior, including hidden files and symlinks. Use the CLI for a trusted, stable project tree if that matters. The CLI skips observed symlinks but is not a hardened scanner for concurrently modified hostile trees. No file content is sent to a service; clicking an official source link opens its external website. No persistent storage or automatic edits.
+This is a v0.2 release candidate, a useful read-only prototype, not a fully compatible agent runtime. It does not evaluate global settings, project-specific plugin overrides, exact context byte limits, arbitrary YAML, all Markdown imports, permissions, semantic conflicts or actual session reads. Browser folder selection depends on browser/platform behavior, including hidden files and symlinks. Use the CLI for a trusted, stable project tree if that matters. The CLI skips observed symlinks but is not a hardened scanner for concurrently modified hostile trees. No file content is sent to a service; clicking an official source link opens its external website. No persistent storage or automatic edits.
 
 Next: test against real project fixtures, improve structured import parsing, add a reviewed edit diff, then evaluate runtime evidence from agent hooks. Avoid adding graph libraries, models or databases until there is a specific need.
 
 ## Inspiration and dependencies
 
 [Archify](https://github.com/tt-a1i/archify) inspired the emphasis on source-backed visualization. No Archify code, assets or runtime are included. No third-party runtime dependencies. Project name is provisional; trademark and package-name availability have not been checked.
+
+## Browser validation
+
+Browser tests are development-only. With Python 3.12 and Node 22:
+
+```sh
+python -m pip install -r test/requirements.txt
+python -m playwright install chromium
+npm run build
+python test/browser-smoke.py
+```
+
+On Linux CI install system dependencies with `python -m playwright install --with-deps chromium`. If a controlled browser environment blocks `file://`, set `CONTEXTCANVAS_TEST_SET_CONTENT=1` to exercise the generated HTML via Playwright instead; that fallback does not verify local navigation. Optional `CHROMIUM_PATH` overrides the executable. The app itself does not require Python or Playwright.
