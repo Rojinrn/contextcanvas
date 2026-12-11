@@ -156,6 +156,24 @@ def scenario_codex_budget(page):
     page.locator('#demo').click()
 
 
+def scenario_status_legend(page):
+    """Status meanings are shown once in a legend and stay consistent in badges and the inspector."""
+    legend = page.locator('#legend dt')
+    expect(legend).to_have_count(6)
+    assert legend.all_inner_texts() == ['Expected', 'Conditional', 'On demand', 'Not auto-loaded', 'Skipped', 'Unknown']
+    page.get_by_role('button', name='Codex').click()
+    not_loaded = page.locator('#map .group-head .not-auto-loaded')
+    expect(not_loaded).to_have_count(1)
+    page.locator('#map [data-path="docs/product.md"]').click()
+    meaning = page.locator('#legend dt:has-text("Not auto-loaded") + dd').inner_text()
+    expect(page.locator('#inspector .status-help')).to_have_text(meaning)
+    assert not_loaded.get_attribute('title') == meaning
+    # Skills keep On demand.
+    page.locator('#map [data-path=".agents/skills/release/SKILL.md"]').click()
+    expect(page.locator('#inspector .status-help')).to_have_text(page.locator('#legend dt:has-text("On demand") + dd').inner_text())
+    page.locator('#demo').click()
+
+
 def scenario_keyboard_focus(page):
     """Keyboard activation re-renders the view; focus must stay on the equivalent control, not fall back to <body>."""
     def focused():
@@ -199,6 +217,7 @@ def main():
         scenario_duplicate_findings(page)
         scenario_doctor_starter_draft(page)
         scenario_codex_budget(page)
+        scenario_status_legend(page)
         scenario_keyboard_focus(page)
         scenario_mobile_width(page)
 
@@ -206,7 +225,7 @@ def main():
         assert not errors, errors
         assert not [x for x in requests if x.startswith(('http://', 'https://'))], requests
         browser.close()
-    print('PASS: CLI hidden files and symlink exclusion; browser demo, agent lens, evidence, matrix, search, scope, snapshot, escaped content, audit download, folder picker, reset, duplicate findings, doctor draft, budget scenario, keyboard focus, no network requests throughout, mobile width')
+    print('PASS: CLI hidden files and symlink exclusion; browser demo, agent lens, evidence, matrix, search, scope, snapshot, escaped content, audit download, folder picker, reset, duplicate findings, doctor draft, budget scenario, status legend, keyboard focus, no network requests throughout, mobile width')
 
 
 if __name__ == '__main__':

@@ -19,7 +19,19 @@ let generation = 0;
 let budgetLimit = DEFAULT_CODEX_BUDGET;
 
 const icons = {Instructions: '§', Skill: '✦', Rule: '◇', Knowledge: '▤'};
-const badge = s => `<span class="tag ${s.toLowerCase().replaceAll(' ', '-')}"><i></i>${esc(s)}</span>`;
+// One plain-language meaning per status, shared by the legend, badges, inspector and Budget Explorer.
+const STATUS_HELP = {
+  'Expected': 'Predicted to load automatically for this agent and working directory.',
+  'Conditional': 'May load only in some situations: another directory, matching files or settings.',
+  'On demand': 'A skill this agent supports. It can be activated when relevant.',
+  'Not auto-loaded': 'No automatic loading is modeled. The agent can still read it when asked.',
+  'Skipped': 'Present but not used by the modeled rule: empty, or replaced by another file.',
+  'Unknown': 'Could not be determined from the supported rules or file format.'
+};
+const badge = s => `<span class="tag ${s.toLowerCase().replaceAll(' ', '-')}" title="${esc(STATUS_HELP[s])}"><i></i>${esc(s)}</span>`;
+const legend = () => '<p>Status guide · predictions from documented rules, not observations of a session</p><dl>'
+  + STATUSES.map(s => `<div><dt>${badge(s)}</dt><dd>${esc(STATUS_HELP[s])}</dd></div>`).join('')
+  + '</dl>';
 const fileButton = path => `<button class="filelink" data-context-path="${esc(path)}">${esc(path)} ↗</button>`;
 
 function referencePanel(a) {
@@ -112,6 +124,7 @@ function inspectorPanel(a) {
     + `<h3>Why ${esc(agent)}?</h3>`
     + `<p class="ref-meta">Scope: ${esc(model.cwd || '. (root)')}${agent === 'Claude Code' ? ' · Mode: ' + esc(model.claudeMode) : ''}</p>`
     + badge(link.status)
+    + `<p class="status-help">${esc(STATUS_HELP[link.status])}</p>`
     + `<p class="reason">${esc(link.reason)}</p>`
     + `<a href="${esc(link.source)}" target="_blank" rel="noopener noreferrer">View rule source ↗</a>`
     + '<div class="divider"></div>'
@@ -331,4 +344,5 @@ for (const b of document.querySelectorAll('[data-view]')) {
   };
 }
 
+$('legend').innerHTML = legend();
 render();
