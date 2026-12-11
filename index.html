@@ -738,6 +738,12 @@ function decodeUtf8(bytes) {
 
 const utf8Length = text => new TextEncoder().encode(text).length;
 
+// Codex skips a project document when text.trim().is_empty() in Rust (pinned source, docs/RULES.md).
+// Rust trims Unicode White_Space. Unlike JavaScript's trim() that keeps U+FEFF, so a file holding only a
+// byte order mark is not empty to Codex, and it removes U+0085, which JavaScript keeps.
+const RUST_WHITE_SPACE_ONLY = /^[\t\n\v\f\r \u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]*$/;
+const codexBlank = text => RUST_WHITE_SPACE_ONLY.test(text);
+
 // Raw size metadata (a snapshot's optional per-file "bytes") is untrusted. It is accepted only if the
 // text could have been decoded from that many bytes: every character re-encodes to its own bytes,
 // except U+FFFD, which stands for 1 to 3 invalid bytes (or 3 bytes when it was in the file).
@@ -856,7 +862,7 @@ function native(a, agent, cwd, all, claudeMode) {
       if (!scope) return state('Conditional', 'Outside the selected working directory ancestry.', SOURCES.Codex);
       // Codex picks one file per directory by existence (override first) and reads its content afterwards,
       // so an existing empty override still shadows AGENTS.md. See docs/RULES.md (pinned Codex source).
-      if (!a.text.trim()) {
+      if (codexBlank(a.text)) {
         return state(
           'Skipped',
           b === 'AGENTS.override.md' ? 'Empty instruction file. Codex selects files by existence, so it still shadows AGENTS.md in this directory.' : 'Empty instruction file.',

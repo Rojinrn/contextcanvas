@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {analyze,decodeUtf8,rawSizeFits,kind,metadata,imports,audit,MAX_BYTES,setupAdvice,contextBudget,DEFAULT_CODEX_BUDGET,STATUSES,WARNING_CODES} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
+import {analyze,codexBlank,decodeUtf8,rawSizeFits,kind,metadata,imports,audit,MAX_BYTES,setupAdvice,contextBudget,DEFAULT_CODEX_BUDGET,STATUSES,WARNING_CODES} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
 const file=(path,text='guide')=>({path,text});const get=(m,p,a='Codex')=>m.artifacts.find(x=>x.path===p).links[a];
 test('recognized paths and traversal rejection',()=>{assert.equal(kind('docs/intro.md'),'Knowledge');assert.equal(kind('../AGENTS.md'),null);assert.equal(kind('.env'),null);assert.equal(kind('node_modules/x/AGENTS.md'),null);assert.equal(kind('a/.claude/skills/x/SKILL.md'),'Skill');});
 test('Codex directory scope and override',()=>{const m=analyze(DEMO,{cwd:'src/ui'});assert.equal(get(m,'AGENTS.md').status,'Expected');assert.equal(get(m,'src/ui/AGENTS.md').status,'Skipped');assert.equal(get(m,'src/ui/AGENTS.override.md').status,'Expected');assert.equal(get(analyze(DEMO),'src/ui/AGENTS.md').status,'Conditional');});
@@ -354,4 +354,19 @@ test('the audit stays schema 2 without sizes or text', () => {
   const out = JSON.stringify(audit(m));
   assert.equal(audit(m).schema, 2);
   assert.doesNotMatch(out, /rawBytes|textBytes|"bytes"|secret guidance/);
+});
+
+test('Codex emptiness follows Rust trim: a BOM-only file is not empty, a NEL-only file is', () => {
+  assert.equal(codexBlank('\uFEFF'), false);
+  assert.equal(codexBlank(' \t\r\n\u0085\u00A0\u3000'), true);
+  assert.equal(codexBlank('\uFEFF\n'), false);
+  const status = files => Object.fromEntries(analyze(files).artifacts.map(a => [a.path, a.links.Codex.status]));
+  assert.deepEqual(status([{path: 'AGENTS.md', text: '\uFEFF'}]), {'AGENTS.md': 'Expected'});
+  assert.deepEqual(status([{path: 'AGENTS.md', text: '\u0085\n'}]), {'AGENTS.md': 'Skipped'});
+  // A BOM-only override is read (3 bytes) and still shadows AGENTS.md.
+  assert.deepEqual(status([{path: 'AGENTS.md', text: 'Guide'}, {path: 'AGENTS.override.md', text: '\uFEFF', bytes: 3}]), {'AGENTS.md': 'Skipped', 'AGENTS.override.md': 'Expected'});
+  const m = analyze([{path: 'AGENTS.override.md', text: '\uFEFF', bytes: 3}]);
+  assert.equal(contextBudget(m, 'Codex').codex.requested, 3);
+  // The Doctor still sees no guidance text in it and asks for a review rather than counting it as guidance.
+  assert.equal(setupAdvice(analyze([{path: 'AGENTS.md', text: '\uFEFF'}]), 'Codex').status, 'Review existing setup');
 });
