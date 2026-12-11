@@ -1,5 +1,6 @@
 import {AGENTS, STATUSES, analyze, audit, kind, MAX_BYTES, MAX_FILES, setupAdvice, contextBudget, DEFAULT_CODEX_BUDGET} from './core.mjs';
 import {DEMO} from './demo.mjs';
+import {STATUS_HELP} from './view.mjs';
 
 // Browser UI. Every value derived from user files goes through esc() or textContent.
 // HTML templates are concatenated without extra whitespace so the rendered markup stays compact.
@@ -19,15 +20,6 @@ let generation = 0;
 let budgetLimit = DEFAULT_CODEX_BUDGET;
 
 const icons = {Instructions: '§', Skill: '✦', Rule: '◇', Knowledge: '▤'};
-// One plain-language meaning per status, shared by the legend, badges, inspector and Budget Explorer.
-const STATUS_HELP = {
-  'Expected': 'Predicted to load automatically for this agent and working directory.',
-  'Conditional': 'May load only in some situations: another directory, matching files or settings.',
-  'On demand': 'A skill this agent supports. It can be activated when relevant.',
-  'Not auto-loaded': 'No automatic loading is modeled. The agent can still read it when asked.',
-  'Skipped': 'Present but not used by the modeled rule: empty, or replaced by another file.',
-  'Unknown': 'Could not be determined from the supported rules or file format.'
-};
 const badge = s => `<span class="tag ${s.toLowerCase().replaceAll(' ', '-')}" title="${esc(STATUS_HELP[s])}"><i></i>${esc(s)}</span>`;
 const legend = () => '<p>Status guide · predictions from documented rules, not observations of a session</p><dl>'
   + STATUSES.map(s => `<div><dt>${badge(s)}</dt><dd>${esc(STATUS_HELP[s])}</dd></div>`).join('')
