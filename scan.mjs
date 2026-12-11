@@ -2,7 +2,7 @@
 // Reads files only; never executes them. Symbolic links are skipped, not followed.
 import {readdir, readFile, stat, lstat, writeFile} from 'node:fs/promises';
 import {resolve, relative, basename, sep} from 'node:path';
-import {kind, MAX_BYTES, MAX_FILES} from './src/core.mjs';
+import {kind, decodeUtf8, MAX_BYTES, MAX_FILES} from './src/core.mjs';
 
 const root = resolve(process.argv[2] || '.');
 const out = process.argv[3];
@@ -40,7 +40,8 @@ async function walk(dir) {
       skipped++;
       continue;
     }
-    files.push({path: rel, text: buf.toString('utf8')});
+    // The same decoder as the browser import; bytes is the measured raw size (snapshot schema 1, optional field).
+    files.push({path: rel, bytes: buf.length, text: decodeUtf8(buf)});
   }
 }
 

@@ -1,4 +1,4 @@
-import {AGENTS, STATUSES, analyze, audit, kind, MAX_BYTES, MAX_FILES, setupAdvice, contextBudget, DEFAULT_CODEX_BUDGET} from './core.mjs';
+import {AGENTS, STATUSES, analyze, audit, kind, decodeUtf8, rawSizeFits, utf8Length, MAX_BYTES, MAX_FILES, setupAdvice, contextBudget, DEFAULT_CODEX_BUDGET} from './core.mjs';
 import {DEMO} from './demo.mjs';
 import {STATUS_HELP, SHORT_AGENT, FINDING_TITLES, FILTER_IDS, dirName, fileName, formatBytes, exactBytes, middleEllipsis, tailEllipsis, displayOrder, flaggedPaths, matchesFilter, visibleArtifacts, spectrumWindow, directoryRuns, codexChain, importTree, budgetRuler, limitShare, attentionSummary, phoneGroups, glyph, glyphIcon, flagIcon} from './view.mjs';
 
@@ -864,7 +864,9 @@ $('folder').addEventListener('change', async e => {
         skipped++;
         continue;
       }
-      next.push({path: p, text: await f.text()});
+      // Not File.text(): that drops a leading BOM. One decoder for folder and CLI keeps both identical.
+      const raw = new Uint8Array(await f.arrayBuffer());
+      next.push({path: p, bytes: raw.length, text: decodeUtf8(raw)});
     }
     if (token !== ui.generation) return;
     reset(input[0].webkitRelativePath.split('/')[0], next, `Browser folder scan • ${skipped} capped • hidden files may be omitted; CLI snapshot recommended`);
@@ -884,11 +886,14 @@ $('snapshot').addEventListener('change', async e => {
     if (!f) return;
     if (f.size > MAX_BYTES * MAX_FILES + 1000000) throw Error('Snapshot too large');
     const v = JSON.parse(await f.text());
-    if (v.schema !== 1 || !Array.isArray(v.files) || v.files.length > MAX_FILES
-      || !v.files.every(x => x && kind(x.path) && typeof x.text === 'string' && new TextEncoder().encode(x.text).length <= MAX_BYTES)) {
+    // Everything in a snapshot is untrusted. The optional raw size must be plausible for the text;
+    // snapshots without it (older scanner versions) stay valid and are measured as decoded text.
+    const valid = x => x && typeof x === 'object' && kind(x.path) && typeof x.text === 'string' && utf8Length(x.text) <= MAX_BYTES
+      && (x.bytes === undefined || rawSizeFits(x.text, x.bytes));
+    if (v === null || typeof v !== 'object' || v.schema !== 1 || !Array.isArray(v.files) || v.files.length > MAX_FILES || !v.files.every(valid)) {
       throw Error('Invalid snapshot');
     }
-    if (token === ui.generation) reset(String(v.project || 'Imported project'), v.files, `CLI snapshot • ${Number(v.skipped) || 0} skipped • local file contents loaded`);
+    if (token === ui.generation) reset(String(v.project || 'Imported project'), v.files.map(({path, text, bytes}) => ({path, text, bytes})), `CLI snapshot • ${Number(v.skipped) || 0} skipped • local file contents loaded`);
   } catch (err) {
     if (token === ui.generation) showError(err);
   } finally {
