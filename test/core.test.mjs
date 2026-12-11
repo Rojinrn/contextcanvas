@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {analyze,kind,metadata,imports,audit,MAX_BYTES,setupAdvice,contextBudget,DEFAULT_CODEX_BUDGET,STATUSES,WARNING_CODES} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
+import {analyze,decodeUtf8,rawSizeFits,kind,metadata,imports,audit,MAX_BYTES,setupAdvice,contextBudget,DEFAULT_CODEX_BUDGET,STATUSES,WARNING_CODES} from '../src/core.mjs';import {DEMO} from '../src/demo.mjs';
 const file=(path,text='guide')=>({path,text});const get=(m,p,a='Codex')=>m.artifacts.find(x=>x.path===p).links[a];
 test('recognized paths and traversal rejection',()=>{assert.equal(kind('docs/intro.md'),'Knowledge');assert.equal(kind('../AGENTS.md'),null);assert.equal(kind('.env'),null);assert.equal(kind('node_modules/x/AGENTS.md'),null);assert.equal(kind('a/.claude/skills/x/SKILL.md'),'Skill');});
 test('Codex directory scope and override',()=>{const m=analyze(DEMO,{cwd:'src/ui'});assert.equal(get(m,'AGENTS.md').status,'Expected');assert.equal(get(m,'src/ui/AGENTS.md').status,'Skipped');assert.equal(get(m,'src/ui/AGENTS.override.md').status,'Expected');assert.equal(get(analyze(DEMO),'src/ui/AGENTS.md').status,'Conditional');});
@@ -295,4 +295,63 @@ test('import-derived Claude predictions name the importing file; native ones do 
  assert.equal(get(analyze(DEMO,{claudeMode:'both'}),'AGENTS.md','Claude Code').importedFrom,undefined);
  for(const a of m.artifacts)for(const agent of ['Codex','Cursor rules'])assert.equal(a.links[agent].importedFrom,undefined);
  assert.ok(!JSON.stringify(audit(m)).includes('importedFrom'));
+});
+
+// T9: byte measurement. Codex reads raw bytes, cuts them at the budget and decodes with
+// String::from_utf8_lossy (pinned source, docs/RULES.md). The app decodes with decodeUtf8 everywhere.
+const bytes = list => new Uint8Array(list);
+
+test('decodeUtf8 keeps a BOM and replaces invalid UTF-8 like a lossy decoder', () => {
+  assert.equal(decodeUtf8(bytes([0xEF, 0xBB, 0xBF, 0x41])), '﻿A');
+  assert.equal(decodeUtf8(bytes([0xEF, 0xBB, 0xBF])), '﻿');
+  assert.equal(decodeUtf8(new TextEncoder().encode('Grüße — 日本 🙂')), 'Grüße — 日本 🙂');
+  // The example in Rust's from_utf8_lossy documentation: a truncated 4-byte sequence becomes one U+FFFD.
+  assert.equal(decodeUtf8(new Uint8Array([...new TextEncoder().encode('Hello '), 0xF0, 0x90, 0x80, ...new TextEncoder().encode('World')])), 'Hello �World');
+  assert.equal(decodeUtf8(bytes([0xC3, 0x28])), '�(');
+  assert.equal(decodeUtf8(bytes([0xFF])), '�');
+  assert.equal(decodeUtf8(bytes([0xE2, 0x82])), '�');
+});
+
+test('raw size metadata is accepted only when the text could come from that many bytes', () => {
+  assert.equal(rawSizeFits('abc', 3), true);
+  assert.equal(rawSizeFits('﻿é', 5), true);
+  for (const bad of ['3', -1, 1.5, NaN, Infinity, null, MAX_BYTES + 1, 4, 2]) assert.equal(rawSizeFits('abc', bad), false, String(bad));
+  // One U+FFFD stands for 1 to 3 invalid bytes: 'Hello \xF0\x90\x80World' is 14 raw bytes, 14 re-encoded.
+  const lossy = 'Hello �World';
+  assert.equal(rawSizeFits(lossy, 12), true);
+  assert.equal(rawSizeFits(lossy, 14), true);
+  assert.equal(rawSizeFits(lossy, 11), false);
+});
+
+test('analyze keeps plausible raw sizes and ignores missing or implausible ones', () => {
+  const m = analyze([
+    {path: 'AGENTS.md', text: '﻿Run tests', bytes: 12},
+    {path: 'CLAUDE.md', text: 'Legacy snapshot entry'},
+    {path: 'docs/a.md', text: 'abc', bytes: 9999},
+    {path: 'docs/b.md', text: 'abc', bytes: '3'}
+  ]);
+  const raw = Object.fromEntries(m.artifacts.map(a => [a.path, a.rawBytes]));
+  assert.deepEqual(raw, {'AGENTS.md': 12, 'CLAUDE.md': null, 'docs/a.md': null, 'docs/b.md': null});
+});
+
+test('the Codex budget uses raw bytes when measured and says which bytes it used', () => {
+  const text = 'x'.repeat(10) + '�';  // 10 + 3 re-encoded bytes, from 10 + 1 raw bytes
+  const m = analyze([{path: 'AGENTS.md', text, bytes: 11}, {path: 'src/AGENTS.md', text: 'é'.repeat(5)}], {cwd: 'src'});
+  const b = contextBudget(m, 'Codex', 14);
+  const [root, src] = b.codex.entries;
+  assert.deepEqual([root.bytes, root.measured, root.rawBytes, root.textBytes], [11, 'raw', 11, 13]);
+  assert.deepEqual([src.bytes, src.measured, src.rawBytes, src.textBytes], [10, 'text', null, 10]);
+  // 3 bytes remain for src/AGENTS.md: the cut falls inside the second two-byte 'é'.
+  assert.deepEqual([src.within, src.fit, src.cutsCharacter], [3, 'Partially fits', true]);
+  assert.equal(contextBudget(m, 'Codex', 15).codex.entries[1].cutsCharacter, false);
+  // Unknown when replaced bytes make the raw layout uncertain.
+  assert.equal(contextBudget(m, 'Codex', 5).codex.entries[0].cutsCharacter, null);
+  assert.equal(b.total, 21);
+});
+
+test('the audit stays schema 2 without sizes or text', () => {
+  const m = analyze([{path: 'AGENTS.md', text: '﻿secret guidance', bytes: 18}]);
+  const out = JSON.stringify(audit(m));
+  assert.equal(audit(m).schema, 2);
+  assert.doesNotMatch(out, /rawBytes|textBytes|"bytes"|secret guidance/);
 });

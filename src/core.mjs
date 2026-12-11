@@ -24,6 +24,25 @@ export const WARNING_CODES = [
 export const MAX_BYTES = 262144;
 export const MAX_FILES = 500;
 
+// Byte measurement (T9). The browser folder import and the CLI decode file bytes with this one
+// function, so both produce the same text. Like Codex's String::from_utf8_lossy (pinned source,
+// docs/RULES.md), it keeps a leading byte order mark as U+FEFF and replaces invalid UTF-8 with U+FFFD.
+export function decodeUtf8(bytes) {
+  return new TextDecoder('utf-8', {ignoreBOM: true}).decode(bytes);
+}
+
+export const utf8Length = text => new TextEncoder().encode(text).length;
+
+// Raw size metadata (a snapshot's optional per-file "bytes") is untrusted. It is accepted only if the
+// text could have been decoded from that many bytes: every character re-encodes to its own bytes,
+// except U+FFFD, which stands for 1 to 3 invalid bytes (or 3 bytes when it was in the file).
+export function rawSizeFits(text, bytes) {
+  if (typeof text !== 'string' || !Number.isSafeInteger(bytes) || bytes < 0 || bytes > MAX_BYTES) return false;
+  const encoded = utf8Length(text);
+  const replaced = (text.match(/\uFFFD/g) || []).length;
+  return bytes <= encoded && bytes >= encoded - 2 * replaced;
+}
+
 export function safePath(path) {
   return typeof path === 'string'
     && path.length > 0
@@ -229,9 +248,11 @@ export function analyze(files, {cwd = '', claudeMode = 'fallback'} = {}) {
   const seen = new Set();
   const artifacts = [];
   for (const f of files) {
-    if (!f || !kind(f.path) || typeof f.text !== 'string' || new TextEncoder().encode(f.text).length > MAX_BYTES || seen.has(f.path)) continue;
+    if (!f || !kind(f.path) || typeof f.text !== 'string' || utf8Length(f.text) > MAX_BYTES || seen.has(f.path)) continue;
     seen.add(f.path);
-    artifacts.push({path: f.path, text: f.text, kind: kind(f.path)});
+    // rawBytes: the file's measured size on disk, or null when unknown (demo, legacy snapshots) or implausible.
+    const rawBytes = f.bytes !== undefined && rawSizeFits(f.text, f.bytes) ? f.bytes : null;
+    artifacts.push({path: f.path, text: f.text, kind: kind(f.path), rawBytes});
     if (artifacts.length >= MAX_FILES) break;
   }
   artifacts.sort((a, b) => a.path.localeCompare(b.path));
@@ -359,15 +380,27 @@ export function setupAdvice(model, agent) {
   };
 }
 
-// Measure decoded inventory text, not actual prompt tokens or original raw file bytes.
+// Sizes: raw file bytes where they were measured (folder import, CLI snapshot), otherwise UTF-8 bytes
+// of the decoded text. Codex counts raw bytes. Neither is a token count or a measured session.
 export const DEFAULT_CODEX_BUDGET = 32 * 1024;
+
+// Whether cutting the text's UTF-8 encoding after `at` bytes splits a character. Null when the raw
+// bytes are not known to equal the re-encoded text (invalid UTF-8 was replaced).
+function cutsCharacter(text, rawBytes, at) {
+  if (rawBytes !== null && text.includes('\uFFFD')) return null;
+  const encoded = new TextEncoder().encode(text);
+  return at > 0 && at < encoded.length && (encoded[at] & 0xC0) === 0x80;
+}
 
 export function contextBudget(model, agent, limit = DEFAULT_CODEX_BUDGET) {
   if (!AGENTS.includes(agent)) throw Error('Unsupported agent');
   if (!Number.isSafeInteger(limit) || limit < 0) throw Error('Invalid byte budget');
   const totals = Object.fromEntries(STATUSES.map(status => [status, 0]));
-  const encoder = new TextEncoder();
-  const rows = model.artifacts.map(a => ({path: a.path, kind: a.kind, status: a.links[agent].status, bytes: encoder.encode(a.text).length}));
+  const rows = model.artifacts.map(a => {
+    const textBytes = utf8Length(a.text);
+    const rawBytes = a.rawBytes ?? null;
+    return {path: a.path, kind: a.kind, status: a.links[agent].status, bytes: rawBytes ?? textBytes, measured: rawBytes === null ? 'text' : 'raw', rawBytes, textBytes};
+  });
   for (const row of rows) totals[row.status] += row.bytes;
   const ranked = rows.slice().sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path));
 
@@ -381,7 +414,9 @@ export function contextBudget(model, agent, limit = DEFAULT_CODEX_BUDGET) {
     const entries = chain.map(r => {
       const within = Math.min(r.bytes, remaining);
       remaining -= within;
-      return {...r, within, beyond: r.bytes - within, fit: within === r.bytes ? 'Fits' : within === 0 ? 'Beyond limit' : 'Partially fits'};
+      const fit = within === r.bytes ? 'Fits' : within === 0 ? 'Beyond limit' : 'Partially fits';
+      const text = model.artifacts.find(a => a.path === r.path).text;
+      return {...r, within, beyond: r.bytes - within, fit, cutsCharacter: fit === 'Partially fits' ? cutsCharacter(text, r.rawBytes, within) : false};
     });
     const requested = entries.reduce((sum, r) => sum + r.bytes, 0);
     codex = {limit, requested, within: limit - remaining, beyond: requested - (limit - remaining), entries};
