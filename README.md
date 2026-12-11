@@ -37,6 +37,22 @@ Import that JSON via **Import snapshot**. The output must be a new file; the sca
 
 These are *predictions*, not runtime telemetry, permission guarantees or evidence that a model obeyed an instruction. In particular, Claude's newer AGENTS.md fallback is configurable and version-dependent. Cursor-style rules are modeled for the editor rules surface, not every current product or CLI that can read them.
 
+### Follow file relationships
+
+The artifact inspector shows incoming and outgoing supported standalone `@path` references with source line numbers. Select a found target to navigate between files. “Found” means a target exists in the scanned inventory, not that any agent loaded it. Missing or outside-scope references remain explicitly uncertain. No references or raw target text are added to audit exports.
+
+### Context Health: identical instruction copies
+
+Review findings group nonempty instruction files with the same complete text (ignoring a leading BOM and CRLF line endings). Each group links to its files. Identical copies can be intentional: this is a maintenance review, not a conflict detector or a claim that the agent loads both copies. No token estimate, automatic rewrite, or sync engine is provided. See [research issue #8](https://github.com/Rojinrn/contextcanvas/issues/8).
+
+### Context Doctor: minimal setup guidance
+
+A local advisory panel explains whether the selected static agent model has recognized root guidance, needs review, or could benefit from an optional starter. It explains the purpose of instructions, docs and skills without treating any as a mandatory checklist. When no relevant root or scoped instruction is recognized, preview and download a placeholder draft with a distinct `contextcanvas-*.starter.md` filename. Verify actual commands and check existing files before renaming. No project files are written; absence from the inventory does not prove absence from disk. See [research issue #10](https://github.com/Rojinrn/contextcanvas/issues/10).
+
+### Context Budget Explorer: inspect size before a session
+
+Review UTF-8 byte totals of decoded recognized text by predicted activation status and the largest files. For Codex, simulate a configurable project-doc byte limit (default 32 KiB) against expected root-to-selected-directory instruction files. The chain identifies bytes that fit, partially fit or fall beyond the assumed limit; search filters do not change totals. For Claude Code and Cursor rules, only size breakdown is shown. No claim of actual loading, token counts, prompt size, billing or savings. Re-encoding text can differ from raw disk bytes. Global settings, trust, discovery and incomplete inventories are not modeled. See [research issue #12](https://github.com/Rojinrn/contextcanvas/issues/12).
+
 ## Architecture
 
 ```mermaid
@@ -57,6 +73,8 @@ npm run build  # regenerate index.html
 ```
 
 See [architecture and decisions](docs/ARCHITECTURE.md), [rule sources and limits](docs/RULES.md), [verification](docs/VALIDATION.md) and [learning guide](docs/LEARNING.md).
+
+For the product direction and first-user validation, see [product goals](docs/PRODUCT.md) and [dogfooding guide](docs/DOGFOODING.md).
 
 ## Scope and next steps
 
