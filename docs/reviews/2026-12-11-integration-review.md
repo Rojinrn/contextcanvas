@@ -189,3 +189,10 @@ They were captured before the focus fix, which does not change the visuals.
 ## Follow-up — 2026-12-11 (after architecture review)
 
 The lead architect's review on PR #18 pointed to the Codex source. Reading `agents_md.rs` at commit `ec29bc2` confirmed truncation (M4 resolved). It also showed one thing the earlier review missed: Codex selects one file per directory **by existence**, so an existing empty `AGENTS.override.md` shadows `AGENTS.md`. The current rule and its test assume the opposite. The owner approved the correction as task T4. Approved follow-up order: T1–T3 (evidence, golden tests, formatting only), T4–T5 (rule correctness), T6+T10 (status vocabulary and audit schema 2), T7–T8 (narrow-screen inspector and first-use layout). The v0.2 integration candidate and the public release are separate milestones.
+
+### T4–T5 results (executed 2026-12-11)
+
+- **T4:** an existing empty or whitespace-only `AGENTS.override.md` now shadows `AGENTS.md` in its directory (Codex), matching the pinned source. The budget chain and Doctor follow from the corrected status (tested). The golden diff is limited to the override fixture, plus reworded reason text for nonempty overrides.
+- **T5:** a root Claude rule is Expected only without front matter, or with well-delimited front matter that has no possible `paths` key. Quoted, indented or flow-style `paths` keys, merge keys and malformed delimiters are Unknown (8 forms tested). The Doctor now counts unscoped root rules as existing guidance for Claude Code.
+- **Verification:** 35/35 unit and golden tests; each commit tested and rebuilt reproducibly on its own; browser smoke test PASS; the self-scan of this repository is unchanged (11 artifacts, 0 findings).
+- **Still unverified:** real Codex and Claude Code sessions; Claude's exact YAML handling (its docs say a parse error loads the rule as unscoped; we report Unknown instead); and BOM-only files, which Rust `trim()` treats as nonempty.
