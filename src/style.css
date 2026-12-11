@@ -570,5 +570,5 @@ select { padding-right: var(--s6); max-width: 300px; text-overflow: ellipsis; }
   .clarity-stat { padding: 14px; }
   .clarity-detail { gap: 24px; }
   .clarity-foot .linkish { min-height: 44px; }
-  .bench[data-view="table"] .lane-head { display: none; }
+  .bench[data-workspace-mode="table"] .lane-head { display: none; }
 }

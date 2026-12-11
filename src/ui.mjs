@@ -286,7 +286,7 @@ function renderFiles() {
   $('clarity').hidden = !home;
   $('bench').hidden = home;
   $('attention').hidden = home;
-  $('bench').dataset.view = ui.view;
+  $('bench').dataset.workspaceMode = ui.view;
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === ui.view));
   $('spectrum-title').textContent = ui.view === 'table' ? 'File explorer' : 'Context spectrum';
   if (home) {

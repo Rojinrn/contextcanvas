@@ -579,7 +579,7 @@ select { padding-right: var(--s6); max-width: 300px; text-overflow: ellipsis; }
   .clarity-stat { padding: 14px; }
   .clarity-detail { gap: 24px; }
   .clarity-foot .linkish { min-height: 44px; }
-  .bench[data-view="table"] .lane-head { display: none; }
+  .bench[data-workspace-mode="table"] .lane-head { display: none; }
 }
 </style>
 </head>
@@ -628,7 +628,7 @@ select { padding-right: var(--s6); max-width: 300px; text-overflow: ellipsis; }
   <legend class="visually-hidden">Agent</legend>
 </fieldset>
 
-<section class="clarity sheet" id="clarity" aria-labelledby="clarity-title" data-region></section>
+<main class="clarity sheet" id="clarity" aria-labelledby="clarity-title" data-region></main>
 <main class="bench" id="bench" hidden>
   <div class="instrument sheet">
     <section class="spectrum" id="spectrum" aria-labelledby="spectrum-title" tabindex="-1">
@@ -1783,7 +1783,7 @@ function renderFiles() {
   $('clarity').hidden = !home;
   $('bench').hidden = home;
   $('attention').hidden = home;
-  $('bench').dataset.view = ui.view;
+  $('bench').dataset.workspaceMode = ui.view;
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === ui.view));
   $('spectrum-title').textContent = ui.view === 'table' ? 'File explorer' : 'Context spectrum';
   if (home) {
