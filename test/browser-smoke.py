@@ -44,49 +44,94 @@ def scan_fixture(fixture):
     return snapshot
 
 
+# Helpers for the B.2 markup.
+def total(page):
+    return page.locator('#filters label:has(input[value="all"]) .count')
+
+
+def agent(page, name):
+    """Agent rows beside the spectrum, or the compact switch when the rows are hidden (Table view, phones)."""
+    target = page.locator(f'#agents input[value="{name}"]')
+    if not target.is_visible():
+        target = page.locator(f'#agent-switch input[value="{name}"]')
+    target.check()
+
+
+def probe(page, path):
+    page.locator(f'#options [data-path="{path}"]').click()
+
+
+def readout_name(page):
+    return page.locator('#inspector-name')
+
+
+def set_scope(page, value):
+    page.locator('#scope').fill(value)
+    page.locator('#scope').press('Tab')
+
+
 def open_app(page):
     if os.environ.get('CONTEXTCANVAS_TEST_SET_CONTENT') == '1':
         page.set_content(Path('index.html').read_text())  # Fallback; does not verify file:// navigation.
     else:
         page.goto((root / 'index.html').as_uri())
-    page.wait_for_selector('.node')
-    assert page.locator('#total').inner_text() == '11'
+    page.wait_for_selector('#options .option')
+    assert total(page).inner_text() == '11'
+    # First use: the demo opens in src/ui on the file Codex skips, with the findings summary above the spectrum.
+    assert page.locator('#scope').input_value() == 'src/ui'
+    expect(readout_name(page)).to_have_text('AGENTS.md')
+    expect(page.locator('#attention')).to_contain_text('Import points to a missing file')
+    expect(page.locator('#attention')).to_contain_text('skipped')
     page.screenshot(path=str(tmp_dir / 'preview.png'), full_page=True)
+    set_scope(page, '')
 
 
 def scenario_agent_lens_and_relationships(page):
-    page.get_by_role('button', name='Claude Code').click()
-    assert page.locator('#map-title').inner_text() == 'Claude Code'
-    page.locator('#map [data-path="docs/architecture.md"]').click()
+    agent(page, 'Claude Code')
+    expect(page.locator('#summary')).to_contain_text('Claude Code')
+    probe(page, 'docs/architecture.md')
     assert 'Imported from CLAUDE.md' in page.locator('#inspector').inner_text()
-    assert 'Incoming' in page.locator('#inspector').inner_text()
-    # Following a reference clears filters and shows missing targets as text.
+    assert 'Imported by' in page.locator('#inspector').inner_text()
+    # Following a reference clears filters only when they hide the target, and shows missing targets as text.
     page.locator('#search').fill('architecture')
     page.locator('#inspector [data-context-path="CLAUDE.md"]').click()
-    assert page.locator('#inspector h2').inner_text() == 'CLAUDE.md'
+    expect(readout_name(page)).to_have_text('CLAUDE.md')
     assert page.locator('#search').input_value() == ''
     assert 'Not in inventory' in page.locator('#inspector').inner_text()
+    assert page.evaluate('document.activeElement.id') == 'inspector-name'
     page.locator('#inspector [data-context-path="docs/architecture.md"]').click()
-    assert page.locator('#inspector h2').inner_text() == 'architecture.md'
+    expect(readout_name(page)).to_have_text('architecture.md')
+    # The Claude chain nests the import under the importing file, with the missing target beside it.
+    tree = page.locator('#chain-track .tree')
+    expect(tree.locator('li:has(> [data-context-path="CLAUDE.md"]) [data-context-path="docs/architecture.md"]')).to_have_count(1)
+    expect(tree.locator('.chip.missing')).to_contain_text('docs/missing.md')
 
 
-def scenario_matrix_search_and_scope(page):
-    page.locator('[data-view="matrix"]').click()
+def scenario_table_search_and_scope(page):
+    page.locator('[data-view="table"]').click()
     assert page.locator('#matrix tr').count() == 11
+    expect(page.locator('#agent-switch')).to_be_visible()
     page.locator('#search').fill('architecture')
     assert page.locator('#matrix tr').count() == 1
     page.locator('#search').fill('')
-    page.locator('#scope').fill('src/ui')
-    page.locator('#scope').press('Tab')
-    page.get_by_role('button', name='Codex').click()
-    assert page.locator('#expected').inner_text() == '2'
+    set_scope(page, 'src/ui')
+    agent(page, 'Codex')
+    expect(page.locator('#agents [data-agent="Codex"] .load')).to_have_text('2/11')
+    # An invalid working directory is refused and the previous one is kept.
+    set_scope(page, '../outside')
+    expect(page.locator('#error')).to_have_text('Invalid working directory')
+    assert page.locator('#scope').input_value() == 'src/ui'
+    set_scope(page, 'src')
+    expect(page.locator('#error')).to_have_text('')
+    set_scope(page, 'src/ui')
+    page.locator('[data-view="spectrum"]').click()
+    expect(page.locator('#agent-switch')).to_be_hidden()
 
 
 def scenario_snapshot_escaping_and_audit(page, snapshot):
     page.locator('#snapshot').set_input_files(str(snapshot))
-    expect(page.locator('#total')).to_have_text('4')
-    page.locator('[data-view="map"]').click()
-    page.locator('#map [data-path="docs/notes.md"]').click()
+    expect(total(page)).to_have_text('4')
+    probe(page, 'docs/notes.md')
     assert '<script>' in page.locator('#inspector pre').inner_text()
     assert not page.locator('#inspector script').count()
     with page.expect_download() as dl:
@@ -97,15 +142,15 @@ def scenario_snapshot_escaping_and_audit(page, snapshot):
     # An audit export is not a snapshot; importing it is refused and the current inventory is kept.
     page.locator('#snapshot').set_input_files(dl.value.path())
     expect(page.locator('#error')).to_have_text('Invalid snapshot')
-    expect(page.locator('#total')).to_have_text('4')
+    expect(total(page)).to_have_text('4')
 
 
 def scenario_folder_picker_and_reset(page, fixture):
     page.locator('#folder').set_input_files(str(fixture))
     expect(page.locator('#scan-note')).to_contain_text('Browser folder scan')
-    assert int(page.locator('#total').inner_text()) >= 3
+    assert int(total(page).inner_text()) >= 3
     page.locator('#demo').click()
-    assert page.locator('#total').inner_text() == '11'
+    assert total(page).inner_text() == '11'
 
 
 def scenario_duplicate_findings(page):
@@ -114,10 +159,11 @@ def scenario_duplicate_findings(page):
         {'path': 'CLAUDE.md', 'text': 'Shared guidance'},
     ])
     page.locator('#snapshot').set_input_files(str(duplicate))
-    expect(page.locator('#warnings')).to_contain_text('Identical instructions')
+    expect(page.locator('#warnings')).to_contain_text('Identical instruction')
+    expect(page.locator('#attention')).to_contain_text('Identical instruction files')
     page.locator('#search').fill('AGENTS')
     page.locator('#warnings [data-context-path="CLAUDE.md"]').click()
-    expect(page.locator('#inspector h2')).to_have_text('CLAUDE.md')
+    expect(readout_name(page)).to_have_text('CLAUDE.md')
     assert page.locator('#search').input_value() == ''
     page.locator('#demo').click()
 
@@ -126,12 +172,14 @@ def scenario_doctor_starter_draft(page):
     empty = write_snapshot('empty.json', 'New workspace', [])
     page.locator('#snapshot').set_input_files(str(empty))
     expect(page.locator('#doctor')).to_contain_text('Optional starting point')
-    page.locator('#doctor summary').click()
+    expect(page.locator('#empty-state')).to_be_visible()
+    expect(page.locator('#budget-content')).to_contain_text('In the chain 0 B')
+    page.locator('#doctor .doctor-draft summary').click()
     with page.expect_download() as draft_dl:
         page.locator('#download-starter').click()
     assert draft_dl.value.suggested_filename == 'contextcanvas-AGENTS.starter.md'
     assert '[Add the actual build/test commands' in Path(draft_dl.value.path()).read_text()
-    page.locator('#demo').click()
+    page.locator('#empty-state [data-action="demo"]').click()
     expect(page.locator('#doctor')).to_contain_text('Existing guidance')
     assert not page.locator('#download-starter').count()
 
@@ -142,66 +190,121 @@ def scenario_codex_budget(page):
         {'path': 'src/AGENTS.md', 'text': 'y' * 500},
     ])
     page.locator('#snapshot').set_input_files(str(budget))
-    expect(page.locator('#total')).to_have_text('2')
-    page.get_by_role('button', name='Codex').click()
-    page.locator('#scope').fill('src')
-    page.locator('#scope').press('Tab')
+    expect(total(page)).to_have_text('2')
+    agent(page, 'Codex')
+    set_scope(page, 'src')
     page.locator('#budget-limit').fill('1')
     page.locator('#budget-limit').press('Tab')
-    expect(page.locator('#budget-content')).to_contain_text('376 B beyond')
-    expect(page.locator('#budget-content')).to_contain_text('Partially fits')
-    page.locator('#budget-content [data-context-path="src/AGENTS.md"]').first.click()
-    expect(page.locator('#inspector .path')).to_have_text('src/AGENTS.md')
+    expect(page.locator('#budget-content')).to_contain_text('Cut off 376 B')
+    expect(page.locator('#budget-content')).to_contain_text('linear scale')
+    expect(page.locator('#chain-track .chip.partial')).to_contain_text('124 B of 500 B read')
+    page.locator('#chain-track [data-context-path="src/AGENTS.md"]').click()
+    expect(page.locator('#inspector .path')).to_have_text('src/')
+    expect(readout_name(page)).to_have_text('AGENTS.md')
+    expect(page.locator('#inspector')).to_contain_text('Partly within the assumed 1 KiB limit')
+    # A zero limit is accepted: everything is cut off, nothing divides by zero.
+    page.locator('#budget-limit').fill('0')
+    page.locator('#budget-limit').press('Tab')
+    expect(page.locator('#budget-content')).to_contain_text('Cut off 1,400 B')
+    expect(page.locator('#budget-content')).to_contain_text('Share of the limit no limit')
+    html = page.locator('#chain').inner_html()
+    assert 'NaN' not in html and 'Infinity' not in html
+    # Out-of-range limits are refused.
+    page.locator('#budget-limit').fill('2000')
+    page.locator('#budget-limit').press('Tab')
+    expect(page.locator('#error')).to_contain_text('whole number between 0 and 1024')
     # The Codex limit control is hidden for agents without a modeled limit.
-    page.get_by_role('button', name='Claude Code').click()
+    agent(page, 'Claude Code')
     expect(page.locator('#budget-controls')).to_be_hidden()
-    page.get_by_role('button', name='Codex').click()
+    agent(page, 'Codex')
     page.locator('#budget-limit').fill('32')
     page.locator('#budget-limit').press('Tab')
     page.locator('#demo').click()
 
 
 def scenario_status_legend(page):
-    """Status meanings are shown once in a legend and stay consistent in badges and the inspector."""
+    """Status meanings are shown once in a legend and stay consistent in the readout and table."""
     legend = page.locator('#legend dt')
     expect(legend).to_have_count(6)
     assert legend.all_inner_texts() == ['Expected', 'Conditional', 'On demand', 'Not auto-loaded', 'Skipped', 'Unknown']
-    page.get_by_role('button', name='Codex').click()
-    not_loaded = page.locator('#map .group-head .not-auto-loaded')
-    expect(not_loaded).to_have_count(1)
-    page.locator('#map [data-path="docs/product.md"]').click()
+    set_scope(page, '')
+    agent(page, 'Codex')
+    probe(page, 'docs/product.md')
     meaning = page.locator('#legend dt:has-text("Not auto-loaded") + dd').inner_text()
-    expect(page.locator('#inspector .status-help')).to_have_text(meaning)
-    assert not_loaded.get_attribute('title') == meaning
+    now = page.locator('#inspector .verdict.now')
+    expect(now.locator('.status')).to_have_text('Not auto-loaded')
+    assert now.locator('.status').get_attribute('title') == meaning
     # Skills keep On demand.
-    page.locator('#map [data-path=".agents/skills/release/SKILL.md"]').click()
+    probe(page, '.agents/skills/release/SKILL.md')
     expect(page.locator('#inspector .status-help')).to_have_text(page.locator('#legend dt:has-text("On demand") + dd').inner_text())
+    # Table cells use the same status words.
+    page.locator('[data-view="table"]').click()
+    expect(page.locator('#matrix tr:has([data-path="docs/product.md"]) td').first).to_have_text('Not auto-loaded')
+    page.locator('[data-view="spectrum"]').click()
     page.locator('#demo').click()
 
 
 def scenario_keyboard_focus(page):
-    """Keyboard activation re-renders the view; focus must stay on the equivalent control, not fall back to <body>."""
+    """Keyboard use re-renders regions; focus must stay on the equivalent control, not fall back to <body>."""
     def focused():
-        return page.evaluate('(document.activeElement.dataset.agent||document.activeElement.dataset.path||document.activeElement.tagName)')
-    page.locator('#agents [data-agent="Claude Code"]').focus()
-    page.keyboard.press('Enter')
+        return page.evaluate('document.activeElement.id || document.activeElement.dataset.path || document.activeElement.value || document.activeElement.tagName')
+    set_scope(page, '')
+    page.locator('#agents input[value="Codex"]').focus()
+    page.keyboard.press('ArrowDown')
     assert focused() == 'Claude Code', focused()
-    page.locator('#map [data-path="CLAUDE.md"]').focus()
+    expect(page.locator('#summary')).to_contain_text('Claude Code')
+    # The spectrum is one listbox: arrows move the probe, up and down change the agent, Enter goes to the readout.
+    page.locator('#options').focus()
+    page.keyboard.press('Home')
+    expect(readout_name(page)).to_have_text('AGENTS.md')
+    page.keyboard.press('ArrowRight')
+    expect(readout_name(page)).to_have_text('CLAUDE.md')
+    assert focused() == 'options', focused()
+    assert page.locator('#options').get_attribute('aria-activedescendant') == page.locator('#options [aria-selected="true"]').get_attribute('id')
+    page.keyboard.press('ArrowDown')
+    expect(page.locator('#summary')).to_contain_text('Cursor rules')
+    expect(page.locator('#announce')).to_contain_text('Cursor rules selected')
+    page.keyboard.press('End')
     page.keyboard.press('Enter')
-    assert focused() == 'CLAUDE.md', focused()
-    expect(page.locator('#inspector h2')).to_have_text('CLAUDE.md')
-    page.locator('[data-view="matrix"]').click()
+    assert focused() == 'inspector-name', focused()
+    page.locator('[data-view="table"]').click()
     page.locator('#matrix [data-path="README.md"]').focus()
     page.keyboard.press('Enter')
     assert focused() == 'README.md', focused()
-    page.locator('[data-view="map"]').click()
-    page.get_by_role('button', name='Codex').click()
+    expect(readout_name(page)).to_have_text('README.md')
+    page.locator('[data-view="spectrum"]').click()
+    page.locator('#demo').click()
 
 
-def scenario_mobile_width(page):
+def scenario_mobile(page):
     page.set_viewport_size({'width': 390, 'height': 844})
+    expect(page.locator('#list .row').first).to_be_visible()
+    # Tapping a file opens its readout directly under the row and moves focus to it.
+    page.locator('#list .row[data-path="CLAUDE.md"]').click()
+    assert page.evaluate('document.querySelector(\'#list .row[data-path="CLAUDE.md"]\').nextElementSibling.id') == 'inspector'
+    assert page.evaluate('document.activeElement.id') == 'inspector-name'
+    box = page.locator('#inspector-name').bounding_box()
+    assert 0 <= box['y'] < 844, box
+    assert page.locator('#list .row[data-path="CLAUDE.md"]').get_attribute('aria-expanded') == 'true'
+    # Agent switch on phones.
+    page.locator('#agent-switch label:has(input[value="Cursor rules"])').click()
+    expect(page.locator('#summary')).to_contain_text('Cursor rules')
+    # Touch targets of at least 44 CSS pixels high for the main controls.
+    small = page.evaluate('''[...document.querySelectorAll('.actions .button, .actions .file-button, #agent-switch label, #list .row, #list .group-head, #filters label')]
+        .filter(e => e.offsetParent).map(e => [e.id || e.dataset.path || e.textContent.trim().slice(0, 20), e.getBoundingClientRect().height])
+        .filter(([, h]) => h < 44)''')
+    assert not small, small
     page.screenshot(path=str(tmp_dir / 'mobile.png'), full_page=True)
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    # Back to desktop: the readout returns beside the spectrum.
+    page.set_viewport_size({'width': 1440, 'height': 1000})
+    expect(page.locator('#bench > #inspector')).to_have_count(1)
+    expect(page.locator('#options .option').first).to_be_visible()
+
+
+def scenario_no_url_state(page):
+    """Nothing about the project is written to the address bar."""
+    assert page.evaluate('location.search + location.hash') == ''
 
 
 def main():
@@ -216,7 +319,7 @@ def main():
 
         open_app(page)
         scenario_agent_lens_and_relationships(page)
-        scenario_matrix_search_and_scope(page)
+        scenario_table_search_and_scope(page)
         scenario_snapshot_escaping_and_audit(page, snapshot)
         scenario_folder_picker_and_reset(page, fixture)
         scenario_duplicate_findings(page)
@@ -224,13 +327,14 @@ def main():
         scenario_codex_budget(page)
         scenario_status_legend(page)
         scenario_keyboard_focus(page)
-        scenario_mobile_width(page)
+        scenario_mobile(page)
+        scenario_no_url_state(page)
 
         # Checked across every scenario above.
         assert not errors, errors
         assert not [x for x in requests if x.startswith(('http://', 'https://'))], requests
         browser.close()
-    print('PASS: CLI hidden files and symlink exclusion; browser demo, agent lens, evidence, matrix, search, scope, snapshot, escaped content, audit download, folder picker, reset, duplicate findings, doctor draft, budget scenario, status legend, keyboard focus, no network requests throughout, mobile width')
+    print('PASS: CLI hidden files and symlink exclusion; browser demo first view, agent lens, evidence, import chain, table, search, scope, snapshot, escaped content, audit download, folder picker, reset, duplicate findings, doctor draft, budget and zero limit, status legend, keyboard listbox and focus, phone readout and touch targets, no URL state, no network requests throughout, mobile width')
 
 
 if __name__ == '__main__':
