@@ -204,6 +204,14 @@ def scenario_scale(browser):
             expect(page.locator('#budget-content')).to_contain_text('linear scale, 0 to')
             assert 'Cut off 0 B' not in page.locator('#budget-content').inner_text()
             row['webChainBudget'] = page.locator('#budget-content .budget-line').inner_text().replace('\n', ' ')
+            # Following a link to a file outside the window centres it (unless the window is at an end).
+            page.locator('#options').focus()
+            page.keyboard.press('Home')
+            page.locator('#chain-track [data-context-path="packages/web/src/AGENTS.md"]').click()
+            words = page.locator('#overview-range').inner_text().split()
+            first, last = int(words[1]), int(words[3])
+            at = int(page.locator('#options [aria-selected="true"]').get_attribute('aria-posinset'))
+            assert first <= at <= last and (abs(at - (first + last) / 2) <= 1.5 or first == 1 or last == count), (first, last, at)
             check_no_overflow(page, f'{count} files')
         results[f'{count} files'] = row
         print(count, 'files', json.dumps(row))

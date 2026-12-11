@@ -51,6 +51,7 @@ const ui = {
   glide: false,            // animate the probe for one render (pointer moves only)
   expanded: new Set(),     // phone list: folder groups the person opened
   fullGroups: new Set(),   // phone list: groups showing every row
+  centre: false,           // centre the probed file in the window on the next draw (jumps, not steps)
   generation: 0            // ignores a slow import that a newer one replaced
 };
 let model = null;                 // analyze() output for the current inputs
@@ -260,8 +261,9 @@ function drawSpectrum() {
   const field = $('field');
   const width = field.clientWidth;
   const position = visible.findIndex(a => a.path === ui.selected);
-  layout = spectrumWindow({count: visible.length, width, position, start: ui.windowStart, minPitch: MIN_PITCH, maxPitch: MAX_PITCH});
+  layout = spectrumWindow({count: visible.length, width, position, start: ui.windowStart, minPitch: MIN_PITCH, maxPitch: MAX_PITCH, centre: ui.centre});
   ui.windowStart = layout.start;
+  ui.centre = false;
   const {pitch, capacity, start} = layout;
   const options = $('options');
   if (!capacity) {
@@ -682,6 +684,7 @@ function follow(path) {
   if (!artifactByPath.has(path)) return;
   if (!visible.some(a => a.path === path)) clearFilters();
   ui.selected = path;
+  ui.centre = true;
   render();
   focusInspector();
 }

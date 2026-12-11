@@ -85,15 +85,17 @@ export function visibleArtifacts(ordered, {filter = 'all', agent, query = '', ca
 
 // Columns that fit the plot. When every file fits, columns widen up to maxPitch; otherwise the
 // spectrum shows a window of files that keeps the probed position inside it.
-export function spectrumWindow({count, width, position = -1, start = 0, minPitch = 24, maxPitch = 64}) {
+export function spectrumWindow({count, width, position = -1, start = 0, minPitch = 24, maxPitch = 64, centre = false}) {
   if (!count || !(width > 0)) return {capacity: 0, pitch: 0, start: 0, windowed: false};
   const fitsAll = count * minPitch <= width;
   const capacity = fitsAll ? count : Math.max(1, Math.floor(width / minPitch));
   const pitch = fitsAll ? Math.min(maxPitch, width / count) : width / capacity;
   let first = start;
-  if (position >= 0) {
-    if (position < first) first = position;
-    if (position >= first + capacity) first = position - capacity + 1;
+  if (position >= 0 && (position < first || position >= first + capacity)) {
+    // Out of the window: a jump centres the file; a step scrolls just enough to show it.
+    if (centre) first = position - Math.floor(capacity / 2);
+    else if (position < first) first = position;
+    else first = position - capacity + 1;
   }
   first = Math.max(0, Math.min(first, count - capacity));
   return {capacity, pitch, start: first, windowed: !fitsAll};

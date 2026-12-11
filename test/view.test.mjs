@@ -57,6 +57,10 @@ test('spectrum window: all files fit, or a window that follows the probe', () =>
   assert.ok(w.windowed);
   assert.equal(spectrumWindow({count: 500, width: 780, position: 10, start: 400}).start, 10);
   assert.equal(spectrumWindow({count: 500, width: 780, start: 9999}).start, 468);
+  // A jump out of the window centres the file; a jump inside it leaves the window alone.
+  assert.equal(spectrumWindow({count: 500, width: 780, position: 424, start: 0, centre: true}).start, 424 - 16);
+  assert.equal(spectrumWindow({count: 500, width: 780, position: 10, start: 0, centre: true}).start, 0);
+  assert.equal(spectrumWindow({count: 500, width: 780, position: 499, start: 0, centre: true}).start, 468);
   assert.deepEqual(spectrumWindow({count: 0, width: 780}), {capacity: 0, pitch: 0, start: 0, windowed: false});
   assert.equal(spectrumWindow({count: 5, width: 0}).capacity, 0);
 });

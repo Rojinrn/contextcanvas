@@ -1211,15 +1211,17 @@ function visibleArtifacts(ordered, {filter = 'all', agent, query = '', category 
 
 // Columns that fit the plot. When every file fits, columns widen up to maxPitch; otherwise the
 // spectrum shows a window of files that keeps the probed position inside it.
-function spectrumWindow({count, width, position = -1, start = 0, minPitch = 24, maxPitch = 64}) {
+function spectrumWindow({count, width, position = -1, start = 0, minPitch = 24, maxPitch = 64, centre = false}) {
   if (!count || !(width > 0)) return {capacity: 0, pitch: 0, start: 0, windowed: false};
   const fitsAll = count * minPitch <= width;
   const capacity = fitsAll ? count : Math.max(1, Math.floor(width / minPitch));
   const pitch = fitsAll ? Math.min(maxPitch, width / count) : width / capacity;
   let first = start;
-  if (position >= 0) {
-    if (position < first) first = position;
-    if (position >= first + capacity) first = position - capacity + 1;
+  if (position >= 0 && (position < first || position >= first + capacity)) {
+    // Out of the window: a jump centres the file; a step scrolls just enough to show it.
+    if (centre) first = position - Math.floor(capacity / 2);
+    else if (position < first) first = position;
+    else first = position - capacity + 1;
   }
   first = Math.max(0, Math.min(first, count - capacity));
   return {capacity, pitch, start: first, windowed: !fitsAll};
@@ -1422,6 +1424,7 @@ const ui = {
   glide: false,            // animate the probe for one render (pointer moves only)
   expanded: new Set(),     // phone list: folder groups the person opened
   fullGroups: new Set(),   // phone list: groups showing every row
+  centre: false,           // centre the probed file in the window on the next draw (jumps, not steps)
   generation: 0            // ignores a slow import that a newer one replaced
 };
 let model = null;                 // analyze() output for the current inputs
@@ -1631,8 +1634,9 @@ function drawSpectrum() {
   const field = $('field');
   const width = field.clientWidth;
   const position = visible.findIndex(a => a.path === ui.selected);
-  layout = spectrumWindow({count: visible.length, width, position, start: ui.windowStart, minPitch: MIN_PITCH, maxPitch: MAX_PITCH});
+  layout = spectrumWindow({count: visible.length, width, position, start: ui.windowStart, minPitch: MIN_PITCH, maxPitch: MAX_PITCH, centre: ui.centre});
   ui.windowStart = layout.start;
+  ui.centre = false;
   const {pitch, capacity, start} = layout;
   const options = $('options');
   if (!capacity) {
@@ -2053,6 +2057,7 @@ function follow(path) {
   if (!artifactByPath.has(path)) return;
   if (!visible.some(a => a.path === path)) clearFilters();
   ui.selected = path;
+  ui.centre = true;
   render();
   focusInspector();
 }
