@@ -231,7 +231,7 @@ function renderClarity() {
     + '<div class="clarity-detail"><section aria-labelledby="inventory-title"><h3 id="inventory-title">Context files</h3>'
     + '<p class="clarity-help">Choose a category to explore.</p><div class="category-list">'
     + categories.map(([kind, title, help]) => '<button class="category-row" type="button" data-action="overview-category" data-kind="' + kind
-      + '"><span><strong>' + title + '</strong><span class="clarity-help">' + help + '</span></span><b>' + o.categories[kind] + '</b><span aria-hidden="true">›</span></button>').join('')
+      + '"><span class="category-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + ({Instructions: '<path d="M7 3h7l5 5v13H5V3h2zM14 3v6h5M8 13h8M8 17h6"/>', Skill: '<path d="m13 2-9 12h7l-1 8 10-12h-8z"/>', Knowledge: '<path d="M3 5h7v15H3zM14 5h7v15h-7zM6 9h1M17 9h1"/>'}[kind]) + '</svg></span><span><strong>' + title + '</strong><span class="clarity-help">' + help + '</span></span><b>' + o.categories[kind] + '</b><span aria-hidden="true">›</span></button>').join('')
     + '</div></section><section aria-labelledby="review-title"><h3 id="review-title">Needs attention</h3>'
     + '<p><strong>' + esc(plural(o.warnings, 'static finding')) + '</strong></p>'
     + (review ? '<ul class="clarity-findings">' + review + '</ul>' : '<p class="clarity-help">No warnings from the implemented checks. This is not a guarantee of correct setup.</p>')
