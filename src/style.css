@@ -648,3 +648,18 @@ body { background: radial-gradient(ellipse at 50% 0, var(--brand-glow), transpar
   .category-row { grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 8px; }
   .category-icon { width: 32px; height: 32px; border-radius: 9px; }
 }
+
+/* Explorer is a focused reading surface; comparison and budget live in Advanced analysis. */
+.bench[data-workspace-mode="table"] { max-width: 1200px; margin-inline: auto; }
+.bench[data-workspace-mode="table"] .chain,
+.bench[data-workspace-mode="table"] .notes { display: none; }
+.bench[data-workspace-mode="table"] .instrument,
+.bench[data-workspace-mode="table"] .readout { border-radius: 18px; }
+.bench[data-workspace-mode="table"] .table-wrap td.selected-agent { background: transparent; }
+.bench[data-workspace-mode="table"] .table-wrap th,
+.bench[data-workspace-mode="table"] .table-wrap td { padding: 14px 12px; }
+.bench[data-workspace-mode="table"] .table-wrap tr.current { background: var(--brand-soft); }
+.bench[data-workspace-mode="table"] .table-wrap tr.current th { box-shadow: inset 3px 0 var(--brand-accent); }
+.other-agents { margin-top: 16px; }
+.other-agents summary { cursor: pointer; color: var(--ink-2); padding: 10px 0; }
+@media (max-width: 479px) { .bench[data-workspace-mode="table"] .readout { border-radius: 12px; } }

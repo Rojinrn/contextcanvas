@@ -282,7 +282,7 @@ function renderFiles() {
   const home = ui.view === 'overview';
   $('clarity').hidden = !home;
   $('bench').hidden = home;
-  $('attention').hidden = home;
+  $('attention').hidden = home || ui.view === 'table';
   $('bench').dataset.workspaceMode = ui.view;
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === ui.view));
   $('spectrum-title').textContent = ui.view === 'table' ? 'File explorer' : 'Context spectrum';
@@ -465,10 +465,11 @@ function drawOverview() {
 }
 
 function renderTable() {
+  $('table-wrap').querySelector('thead').innerHTML = '<tr><th scope="col">File</th><th scope="col">' + esc(ui.agent) + ' prediction</th></tr>';
   $('matrix').innerHTML = visible.map(a => {
     const current = a.path === ui.selected;
-    return `<tr${current ? ' class="current"' : ''}><th scope="row"><button class="filelink" type="button" data-path="${esc(a.path)}"${current ? ' aria-current="true"' : ''}><span class="explorer-name">${esc(artifactTitle(a))}</span></button><span class="explorer-path">${esc(a.path)}</span>${skillDescription(a) ? '<span class="explorer-description">' + esc(skillDescription(a)) + '</span>' : ''}</th>`
-      + AGENTS.map(agent => `<td class="${agent === ui.agent ? 'selected-agent' : ''}">${glyphIcon(a.links[agent].status)}${esc(a.links[agent].status)}</td>`).join('')
+    return `<tr${current ? ' class="current"' : ''}><th scope="row"><button class="filelink" type="button" data-path="${esc(a.path)}"${current ? ' aria-current="true"' : ''}><span class="explorer-name">${esc(artifactTitle(a))}</span></button>${a.path !== artifactTitle(a) ? `<span class="explorer-path">${esc(a.path)}</span>` : ''}${skillDescription(a) ? '<span class="explorer-description">' + esc(skillDescription(a)) + '</span>' : ''}</th>`
+      + [ui.agent].map(agent => `<td class="${agent === ui.agent ? 'selected-agent' : ''}">${glyphIcon(a.links[agent].status)}${esc(a.links[agent].status)}</td>`).join('')
       + '</tr>';
   }).join('');
 }
@@ -562,7 +563,7 @@ function renderInspector() {
       + `<p class="reason">${esc(link.reason)}</p>`
       + (agent === 'Codex' && codex ? `<p class="reason">${esc(fitSentence(codex))}</p>` : '')
       + `<p class="source">Rule source: <a href="${esc(link.source)}" target="_blank" rel="noopener noreferrer">${esc(host(link.source))}</a></p></li>`;
-  }).join('');
+  });
 
   const outgoing = model.references.filter(r => r.from === a.path);
   const incoming = model.references.filter(r => r.to === a.path && r.status === 'Found');
@@ -580,7 +581,8 @@ function renderInspector() {
     + `<p class="facts"><span>${esc(a.kind)}</span>${sizeFacts(a)}`
     + (position >= 0 ? `<span>File <b>${position + 1}</b> of <b>${visible.length}</b> shown</span>` : '') + '</p>'
     + alerts
-    + `<ul class="verdicts" aria-label="Predictions for each agent">${verdicts}</ul>`
+    + `<ul class="verdicts" aria-label="Selected agent prediction">${verdicts[0]}</ul>`
+    + (ui.view === 'table' ? `<details class="other-agents"><summary>Other agents</summary><ul class="verdicts">${verdicts.slice(1).join('')}</ul></details>` : `<ul class="verdicts" aria-label="Other agent predictions">${verdicts.slice(1).join('')}</ul>`)
     + `<p class="fine">Working directory ${esc(scopeLabel(model.cwd))} · Claude mode ${esc(CLAUDE_MODES[model.claudeMode])}</p>`
     + '<h3>Connections</h3>'
     + (outgoing.length || incoming.length
@@ -829,7 +831,8 @@ document.addEventListener('click', event => {
     return;
   }
   if (action === 'overview-review') {
-    exploreOverview();
+    ui.view = 'spectrum';
+    render();
     $('findings-title').focus({preventScroll: true});
     $('findings').scrollIntoView({block: 'start'});
     return;

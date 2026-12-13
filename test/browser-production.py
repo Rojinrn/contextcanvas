@@ -515,6 +515,8 @@ def scenario_clarity(browser):
     expect(page.locator('#bench')).to_be_hidden()
     page.locator('#clarity [data-kind="Skill"]').click()
     expect(page.locator('#matrix tr')).to_have_count(40)
+    expect(page.locator('#table-wrap thead th')).to_have_count(2)
+    expect(page.locator('#chain')).to_be_hidden()
     expect(page.locator('#matrix .explorer-name').first).to_have_text('skill-00')
     expect(page.locator('#matrix .explorer-description').first).to_have_text('Synthetic procedure 0')
     page.locator('#matrix [data-path=".agents/skills/skill-00/SKILL.md"]').click()
