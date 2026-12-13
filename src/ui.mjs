@@ -530,6 +530,42 @@ function sizeFacts(a) {
     + (text !== a.rawBytes ? `<span class="size"><b>${esc(exactBytes(text))}</b> as decoded text</span>` : '');
 }
 
+
+ // Safe, deliberately limited Markdown preview. All user text is escaped; no raw HTML or remote resources.
+function markdownPreview(source) {
+  const inline = s => esc(s).replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  const lines = source.split(/\r?\n/);
+  let html = '', fence = null, code = [], list = '';
+  const closeList = () => { if (list) { html += '</' + list + '>'; list = ''; } };
+  for (const line of lines) {
+    if (fence) {
+      if (line.trim().startsWith(fence)) { html += '<pre><code>' + esc(code.join('\n')) + '</code></pre>'; fence = null; code = []; }
+      else code.push(line);
+      continue;
+    }
+    const start = line.match(/^\s*(\x60{3,}|~{3,})/);
+    if (start) { closeList(); fence = start[1]; continue; }
+    const heading = line.match(/^(#{1,6})\s+(.+)$/);
+    const item = line.match(/^\s*([-*+]|\d+\.)\s+(.+)$/);
+    if (item) {
+      const type = /\d/.test(item[1]) ? 'ol' : 'ul';
+      if (list !== type) { closeList(); list = type; html += '<' + type + '>'; }
+      const task = item[2].match(/^\[([ xX])\]\s+(.*)$/);
+      html += '<li>' + (task ? '<span aria-hidden="true">' + (task[1] === ' ' ? '☐' : '☑') + '</span> ' + inline(task[2]) : inline(item[2])) + '</li>';
+      continue;
+    }
+    closeList();
+    if (heading) { const n = Math.min(6, heading[1].length + 2); html += '<h' + n + '>' + inline(heading[2]) + '</h' + n + '>'; }
+    else if (/^\s*(---+|\*\*\*+)\s*$/.test(line)) html += '<hr>';
+    else if (/^>\s?/.test(line)) html += '<blockquote>' + inline(line.replace(/^>\s?/, '')) + '</blockquote>';
+    else if (line.trim()) html += '<p>' + inline(line) + '</p>';
+  }
+  closeList();
+  if (fence) html += '<pre><code>' + esc(code.join('\n')) + '</code></pre>';
+  return html;
+}
+
+
 function renderInspector() {
   const box = $('inspector');
   const a = artifactByPath.get(ui.selected);
@@ -589,8 +625,8 @@ function renderInspector() {
       ? `<ul class="connections">${references(outgoing, true)}${references(incoming, false)}</ul>`
       : '<p class="empty-note">No @path references to or from this file.</p>')
     + '<p class="fine">Standalone @path lines found by the limited parser. "Found" means the file is in this inventory, not that an agent loaded it.</p>'
-    + '<h3>Text</h3>'
-    + `<pre class="excerpt">${a.text ? esc(a.text) : '(empty file)'}</pre>`;
+    + '<h3>File content</h3>'
+    + (/\.(md|mdc|markdown)$/i.test(a.path) && a.text ? `<article class="markdown-reader">${markdownPreview(a.text)}</article><details class="raw-source"><summary>Raw source</summary><pre class="excerpt">${esc(a.text)}</pre></details>` : `<pre class="excerpt">${a.text ? esc(a.text) : '(empty file)'}</pre>`);
 }
 
 function focusInspector() {
