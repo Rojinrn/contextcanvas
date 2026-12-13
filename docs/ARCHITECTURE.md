@@ -6,7 +6,7 @@
 
 **Trade-off:** cannot answer whether a running model actually received or followed an instruction. External settings and version differences are not resolved.
 
-## ADR-002: Local, read-only and dependency-free
+## ADR-002: Local, read-only and dependency-free (build decision superseded by ADR-005)
 
 **Decision:** no server, DB, account, model API or runtime dependency for v0.1. Browser folder import for convenience; Node scanner for explicit local snapshot. `build.mjs` creates one HTML file from the source modules. The simple bundler works only for this known source layout, not arbitrary modules.
 
@@ -30,12 +30,21 @@
 - Vertical file labels are harder to read than horizontal ones.
 - Load order is drawn only for Codex, where the pinned source supports it. Claude Code and Cursor show what is predicted to load, without an order.
 - The page follows the system light or dark setting; there is no theme switch and no URL state, so nothing about a project is written to the address bar.
-- The build concatenates modules into one script scope; `build.mjs` now refuses duplicate top-level names across modules.
+- At this stage the build concatenated modules into one script scope and rejected duplicate top-level names.
+
+## ADR-005: Bundle the Markdown reader into the standalone HTML (2026-12-14)
+
+**Decision.** Use markdown-it for Markdown and Highlight.js for labeled fences from its common language set. esbuild resolves the browser module graph into one inline script. The standalone file carries the third-party notices and needs no server to open. The Core Engine and audit continue to use their existing inputs and outputs.
+
+**Why.** The line-based renderer could not handle nested blocks or tables reliably. A maintained parser supplies those features, and a standard bundler lets the source import pinned packages directly. The previous build stripped imports and could only handle the project's own modules. [Markdown-it safety guidance](https://github.com/markdown-it/markdown-it/blob/master/docs/safety.md) · [esbuild browser output](https://esbuild.github.io/api/#platform)
+
+**Trade-offs.** The HTML grows and contributors install pinned packages before building. Raw source is inserted as text. Preview disables raw HTML, shows image descriptions as text, and allows explicit HTTP(S) links and links to scanned files. Unlabeled, unsupported and large fences remain readable as plain code.
 
 ## Boundaries
 
 - `src/core.mjs`: classifier, simple metadata and import parsing, resolver, findings with stable codes, and the metadata-only audit ([AUDIT.md](AUDIT.md), schema 2). Pure functions; unit-tested.
 - `src/view.mjs`: pure display decisions derived from the core's output (no DOM, no statuses decided). Unit-tested.
+- `src/markdown.mjs`: safe Markdown preview for the browser readout. It does not interpret activation or import rules.
 - `src/ui.mjs`: UI state, drawing, events, folder/snapshot selection and export. Records `cc:analyze`, `cc:render` and `cc:probe` User Timing measures for tests.
 - `src/demo.mjs`: synthetic example.
 - `scan.mjs`: Node file inventory with known-directory exclusions and basic bounds. Does not execute input.
