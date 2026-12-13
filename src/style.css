@@ -572,3 +572,12 @@ select { padding-right: var(--s6); max-width: 300px; text-overflow: ellipsis; }
   .clarity-foot .linkish { min-height: 44px; }
   .bench[data-workspace-mode="table"] .lane-head { display: none; }
 }
+
+/* Simplicity-first overview: one reading column, compact summary, quiet secondary details. */
+.clarity { max-width: 760px; border: 0; background: transparent; }
+.clarity-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; border: 0; background: transparent; margin: 24px 0 32px; }
+.clarity-stat { border: 1px solid var(--rule); border-radius: 10px; padding: 16px; }
+.clarity-detail { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.category-row { padding: 18px 4px; }
+.clarity-foot { margin-top: 24px; }
+@media (max-width: 479px) { .clarity-stats { grid-template-columns: minmax(0, 1fr); } }

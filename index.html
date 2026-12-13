@@ -581,6 +581,15 @@ select { padding-right: var(--s6); max-width: 300px; text-overflow: ellipsis; }
   .clarity-foot .linkish { min-height: 44px; }
   .bench[data-workspace-mode="table"] .lane-head { display: none; }
 }
+
+/* Simplicity-first overview: one reading column, compact summary, quiet secondary details. */
+.clarity { max-width: 760px; border: 0; background: transparent; }
+.clarity-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; border: 0; background: transparent; margin: 24px 0 32px; }
+.clarity-stat { border: 1px solid var(--rule); border-radius: 10px; padding: 16px; }
+.clarity-detail { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.category-row { padding: 18px 4px; }
+.clarity-foot { margin-top: 24px; }
+@media (max-width: 479px) { .clarity-stats { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
@@ -619,7 +628,7 @@ select { padding-right: var(--s6); max-width: 300px; text-overflow: ellipsis; }
 <nav class="workspace-nav" id="workspace-nav" tabindex="-1" aria-label="Workspace view">
   <button type="button" data-view="overview" aria-pressed="true">Overview</button>
   <button type="button" data-view="table" aria-pressed="false">File explorer</button>
-  <button type="button" data-view="spectrum" aria-pressed="false">Compare agents · Spectrum</button>
+  <button type="button" data-view="spectrum" aria-pressed="false">Advanced analysis</button>
 </nav>
 
 <section class="attention" id="attention" aria-labelledby="attention-title" data-region></section>
@@ -1701,8 +1710,7 @@ function renderClarity() {
   const c = o.statuses;
   const stats = [
     ['loaded', 'Expected to load automatically', c.Expected, 'Project files selected by the modeled rules.'],
-    ['on-demand', 'Available on demand', c['On demand'], 'Skills this agent is predicted to be able to activate when relevant.'],
-    ['differ', 'Different across agents', o.different, 'Files with different predicted statuses in the three models.']
+    ['on-demand', 'Available when needed', c['On demand'], 'Skills available to this agent.']
   ];
   const categories = [
     ['Instructions', 'Project Instructions', 'Project guidance and rules, including agent-specific instructions.'],
@@ -1721,23 +1729,22 @@ function renderClarity() {
       + (path ? contextLink(path, artifactTitle(artifactByPath.get(path))) : '<span>Workspace-level finding</span>') + '</li>';
   }).join('');
   $('clarity').innerHTML = '<header class="clarity-head"><p class="clarity-kicker">Project overview</p>'
-    + '<h2 id="clarity-title" tabindex="-1">Understand your agent’s context</h2>'
+    + '<h2 id="clarity-title" tabindex="-1">Your project context</h2>'
     + '<p><strong>' + esc(ui.agent) + '</strong> · <span class="mono">' + esc(scopeLabel(model.cwd)) + '</span> · '
     + esc(plural(o.total, 'recognized file')) + '</p><p class="clarity-explanation">' + esc(explanation) + '</p></header>'
     + '<div class="clarity-stats">' + stats.map(([filter, title, count, help]) =>
       '<button class="clarity-stat" type="button" data-action="overview-filter" data-filter="' + filter + '"><span class="stat-value">' + count
       + '</span><strong>' + esc(title) + '</strong><span class="clarity-help">' + esc(help) + '</span></button>').join('') + '</div>'
-    + '<div class="clarity-detail"><section aria-labelledby="inventory-title"><h3 id="inventory-title">Explore the files</h3>'
-    + '<p class="clarity-help">Choose a category to see names, paths and agent predictions.</p><div class="category-list">'
+    + '<div class="clarity-detail"><section aria-labelledby="inventory-title"><h3 id="inventory-title">Context files</h3>'
+    + '<p class="clarity-help">Choose a category to explore.</p><div class="category-list">'
     + categories.map(([kind, title, help]) => '<button class="category-row" type="button" data-action="overview-category" data-kind="' + kind
       + '"><span><strong>' + title + '</strong><span class="clarity-help">' + help + '</span></span><b>' + o.categories[kind] + '</b><span aria-hidden="true">›</span></button>').join('')
-    + '</div></section><section aria-labelledby="review-title"><h3 id="review-title">What needs review?</h3>'
-    + '<p><strong>' + esc(plural(o.warnings, 'static finding')) + '</strong> · ' + c.Skipped + ' skipped · ' + c.Unknown + ' unknown</p>'
+    + '</div></section><section aria-labelledby="review-title"><h3 id="review-title">Needs attention</h3>'
+    + '<p><strong>' + esc(plural(o.warnings, 'static finding')) + '</strong></p>'
     + (review ? '<ul class="clarity-findings">' + review + '</ul>' : '<p class="clarity-help">No warnings from the implemented checks. This is not a guarantee of correct setup.</p>')
-    + '<p class="clarity-help">' + c.Conditional + ' conditional · ' + c['Not auto-loaded'] + ' not automatically loaded. A file can still be read explicitly.</p>'
     + '<button class="button" type="button" data-action="overview-review">Review findings and setup advice</button></section></div>'
-    + '<footer class="clarity-foot"><p>These are static predictions from recognized files, not a record of what an agent actually read. Global settings and other context may not be included.</p>'
-    + '<button class="linkish" type="button" data-action="overview-spectrum">Explore the advanced Spectrum</button></footer>';
+    + '<footer class="clarity-foot"><p>Predictions from project files, not a recorded agent session.</p>'
+    + '<button class="linkish" type="button" data-action="overview-spectrum">Advanced analysis</button></footer>';
 }
 
 function exploreOverview(filter = 'all', category = 'All') {

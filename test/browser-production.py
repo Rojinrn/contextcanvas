@@ -508,6 +508,8 @@ def scenario_clarity(browser):
     expect(page.locator('#clarity [data-filter="on-demand"] .stat-value')).to_have_text('40')
     expect(page.locator('#clarity [data-kind="Skill"] b')).to_have_text('40')
     expect(page.locator('#clarity .category-row')).to_have_count(3)
+    expect(page.locator('#clarity .clarity-stat')).to_have_count(2)
+    expect(page.locator('#clarity [data-filter="differ"]')).to_have_count(0)
     expect(page.locator('#clarity [data-kind="Instructions"]')).to_contain_text('Project Instructions')
     expect(page.locator('#clarity [data-kind="Knowledge"]')).to_contain_text('Knowledge')
     expect(page.locator('#bench')).to_be_hidden()
