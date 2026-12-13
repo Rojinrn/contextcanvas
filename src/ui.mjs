@@ -616,7 +616,8 @@ function renderInspector() {
     + `<h2 class="name" id="inspector-name" tabindex="-1">${esc(artifactTitle(a))}</h2>`
     + `<p class="facts"><span>${esc(a.kind)}</span>${sizeFacts(a)}`
     + (position >= 0 ? `<span>File <b>${position + 1}</b> of <b>${visible.length}</b> shown</span>` : '') + '</p>'
-    + alerts
+    + (ui.view === 'table' ? '<div class="reader-content">' + '<h3 class="reader-label">File content</h3>'
+    + (/\.(md|mdc|markdown)$/i.test(a.path) && a.text ? `<article class="markdown-reader">${markdownPreview(a.text)}</article><details class="raw-source"><summary>Raw source</summary><pre class="excerpt">${esc(a.text)}</pre></details>` : `<pre class="excerpt">${a.text ? esc(a.text) : '(empty file)'}</pre>`) + '</div><details class="reader-analysis"><summary>Agent analysis & connections</summary>' + alerts
     + `<ul class="verdicts" aria-label="Selected agent prediction">${verdicts[0]}</ul>`
     + (ui.view === 'table' ? `<details class="other-agents"><summary>Other agents</summary><ul class="verdicts">${verdicts.slice(1).join('')}</ul></details>` : `<ul class="verdicts" aria-label="Other agent predictions">${verdicts.slice(1).join('')}</ul>`)
     + `<p class="fine">Working directory ${esc(scopeLabel(model.cwd))} · Claude mode ${esc(CLAUDE_MODES[model.claudeMode])}</p>`
@@ -624,9 +625,16 @@ function renderInspector() {
     + (outgoing.length || incoming.length
       ? `<ul class="connections">${references(outgoing, true)}${references(incoming, false)}</ul>`
       : '<p class="empty-note">No @path references to or from this file.</p>')
-    + '<p class="fine">Standalone @path lines found by the limited parser. "Found" means the file is in this inventory, not that an agent loaded it.</p>'
-    + '<h3>File content</h3>'
-    + (/\.(md|mdc|markdown)$/i.test(a.path) && a.text ? `<article class="markdown-reader">${markdownPreview(a.text)}</article><details class="raw-source"><summary>Raw source</summary><pre class="excerpt">${esc(a.text)}</pre></details>` : `<pre class="excerpt">${a.text ? esc(a.text) : '(empty file)'}</pre>`);
+    + '<p class="fine">Standalone @path lines found by the limited parser. "Found" means the file is in this inventory, not that an agent loaded it.</p>' + '</details>' : '' + alerts
+    + `<ul class="verdicts" aria-label="Selected agent prediction">${verdicts[0]}</ul>`
+    + (ui.view === 'table' ? `<details class="other-agents"><summary>Other agents</summary><ul class="verdicts">${verdicts.slice(1).join('')}</ul></details>` : `<ul class="verdicts" aria-label="Other agent predictions">${verdicts.slice(1).join('')}</ul>`)
+    + `<p class="fine">Working directory ${esc(scopeLabel(model.cwd))} · Claude mode ${esc(CLAUDE_MODES[model.claudeMode])}</p>`
+    + '<h3>Connections</h3>'
+    + (outgoing.length || incoming.length
+      ? `<ul class="connections">${references(outgoing, true)}${references(incoming, false)}</ul>`
+      : '<p class="empty-note">No @path references to or from this file.</p>')
+    + '<p class="fine">Standalone @path lines found by the limited parser. "Found" means the file is in this inventory, not that an agent loaded it.</p>' + '<h3 class="reader-label">File content</h3>'
+    + (/\.(md|mdc|markdown)$/i.test(a.path) && a.text ? `<article class="markdown-reader">${markdownPreview(a.text)}</article><details class="raw-source"><summary>Raw source</summary><pre class="excerpt">${esc(a.text)}</pre></details>` : `<pre class="excerpt">${a.text ? esc(a.text) : '(empty file)'}</pre>`));
 }
 
 function focusInspector() {

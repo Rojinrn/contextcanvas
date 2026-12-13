@@ -677,3 +677,16 @@ body { background: radial-gradient(ellipse at 50% 0, var(--brand-glow), transpar
 .markdown-reader hr { border: 0; border-top: 1px solid var(--rule); }
 .raw-source { margin-top: 12px; }
 .raw-source summary { cursor: pointer; color: var(--ink-2); }
+
+/* Reading-first workspace. Analysis is available without competing with the document. */
+.bench[data-workspace-mode="table"] { grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); grid-template-areas: "instrument readout"; align-items: start; max-width: 1440px; }
+.bench[data-workspace-mode="table"] .instrument { grid-area: instrument; min-width: 0; }
+.bench[data-workspace-mode="table"] .readout { grid-area: readout; position: static; max-height: none; min-width: 0; padding: clamp(18px, 3vw, 36px); }
+.bench[data-workspace-mode="table"] .markdown-reader { border: 0; padding: 8px 0 24px; font-size: 15px; max-width: 76ch; }
+.bench[data-workspace-mode="table"] .markdown-reader h3 { font-size: 28px; }
+.bench[data-workspace-mode="table"] .markdown-reader h4 { font-size: 22px; }
+.reader-label { color: var(--ink-3); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.reader-analysis { border-top: 1px solid var(--rule); margin-top: 24px; padding-top: 16px; }
+.reader-analysis > summary { cursor: pointer; font-weight: 600; color: var(--brand-accent); padding: 8px 0; }
+@media (max-width: 900px) { .bench[data-workspace-mode="table"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "instrument" "readout"; } }
+@media (max-width: 719px) { .bench[data-workspace-mode="table"] .readout { padding: 16px; } }
