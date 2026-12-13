@@ -284,7 +284,7 @@ def scenario_empty_and_zero(browser):
     expect(page.locator('#summary')).to_have_text('No context files recognized')
     page.locator('#budget-limit').fill('0')
     page.locator('#budget-limit').press('Tab')
-    html = page.content()
+    html = page.locator('#bench').inner_html()
     assert 'NaN' not in html and 'Infinity' not in html and 'undefined' not in page.locator('#bench').inner_text()
     expect(page.locator('#budget-content')).to_contain_text('Limit 0 B: nothing would fit')
     assert 'no limit' not in page.locator('#budget-content').inner_text()
@@ -341,7 +341,12 @@ def scenario_hostile(browser):
     page.locator('#options').focus()
     page.keyboard.press('Home')
     for _ in files:
-        assert page.locator('#inspector pre').inner_text().strip() != ''
+        page.get_by_role('tab', name='Preview').click()
+        expect(page.locator('#reader-preview script, #reader-preview img, #reader-preview a[href^="javascript:"]')).to_have_count(0)
+        page.get_by_role('tab', name='Raw').click()
+        expect(page.locator('#reader-source')).to_be_visible()
+        assert page.locator('#reader-source').text_content().strip()
+        page.locator('#options').focus()
         page.keyboard.press('ArrowRight')
     for agent in ('Claude Code', 'Cursor rules'):
         page.locator(f'#agents input[value="{agent}"]').check()
@@ -450,7 +455,7 @@ def readouts(page):
     out = {}
     for path in sorted(BYTE_FIXTURE):
         page.locator(f'#options [data-path="{path}"]').click()
-        out[path] = (page.locator('#inspector .facts').inner_text(), page.locator('#inspector pre').inner_text())
+        out[path] = (page.locator('#inspector .facts').inner_text(), page.locator('#reader-source').text_content())
     return out
 
 

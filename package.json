@@ -1,1 +1,1 @@
-{"name":"contextcanvas","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test","build":"node build.mjs","scan":"node scan.mjs"},"engines":{"node":">=22"}}
+{"name":"contextcanvas","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test","build":"node build.mjs","scan":"node scan.mjs"},"engines":{"node":">=22"},"dependencies":{"highlight.js":"11.12.0","markdown-it":"15.0.3"},"devDependencies":{"esbuild":"0.28.2"}}

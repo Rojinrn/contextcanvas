@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta http-equiv="x-dns-prefetch-control" content="off">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ContextCanvas: what your coding agents are predicted to load</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6.5' fill='%23172024'/%3E%3Crect x='5' y='7' width='4' height='18' fill='%23f8faf8'/%3E%3Crect x='11.5' y='7' width='1.6' height='18' fill='%23f8faf8'/%3E%3Crect x='15.6' y='7.6' width='3' height='16.8' fill='none' stroke='%23f8faf8' stroke-width='1.2' stroke-dasharray='2.1 1.7'/%3E%3Crect x='23.4' y='7' width='2.2' height='18' fill='%23ffb24d'/%3E%3Cpath d='M21.6 3.6h5.8l-2.9 3.1zM21.6 28.4h5.8l-2.9-3.1z' fill='%23ffb24d'/%3E%3C/svg%3E">
@@ -110,7 +111,7 @@
 
       <div class="table-wrap" id="table-wrap" hidden>
         <table>
-          <caption class="visually-hidden">Predicted status of each file for each agent</caption>
+          <caption class="visually-hidden">Files and predictions for the selected agent</caption>
           <thead><tr><th scope="col">File</th><th scope="col">Codex</th><th scope="col">Claude Code</th><th scope="col">Cursor rules</th></tr></thead>
           <tbody id="matrix" data-region></tbody>
         </table>
@@ -178,6 +179,7 @@
   </defs>
 </svg>
 
+<template id="third-party-notices"><pre>/*LICENSES*/</pre></template>
 <script>/*JS*/</script>
 </body>
 </html>

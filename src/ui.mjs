@@ -1,10 +1,11 @@
 import {AGENTS, STATUSES, analyze, audit, kind, decodeUtf8, rawSizeFits, utf8Length, MAX_BYTES, MAX_FILES, setupAdvice, contextBudget, DEFAULT_CODEX_BUDGET} from './core.mjs';
 import {DEMO} from './demo.mjs';
 import {STATUS_HELP, SHORT_AGENT, FINDING_TITLES, FILTER_IDS, dirName, fileName, formatBytes, exactBytes, middleEllipsis, tailEllipsis, displayOrder, flaggedPaths, matchesFilter, visibleArtifacts, spectrumWindow, directoryRuns, codexChain, importTree, budgetRuler, limitShare, attentionSummary, phoneGroups, glyph, glyphIcon, flagIcon, artifactTitle, skillDescription, projectOverview} from './view.mjs';
+import {renderMarkdown} from './markdown.mjs';
 
 // Browser UI, B.2 "Context Instrument". Predictions come from core.mjs and display decisions from
 // view.mjs; this module draws them and handles input. Every value derived from user files goes
-// through esc() or textContent. Nothing about the project is written to the URL or to storage.
+// through esc(), textContent or the Markdown renderer. Project data stays out of URLs and storage.
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -65,6 +66,7 @@ let visible = [];                 // ordered, after the filters
 let budget = null;                // contextBudget() for the selected agent and limit
 let summary = null;               // attentionSummary() for the selected agent
 let layout = null;                // current spectrum window
+let reader = null;                // selected document, tab and cached preview
 
 // User Timing measures let tests read analysis, render and probe durations separately.
 function timed(name, fn) {
@@ -85,7 +87,8 @@ function keepingFocus(fn) {
   const data = active && active.dataset ? active.dataset : {};
   const key = data.path !== undefined ? ['data-path', data.path]
     : data.contextPath !== undefined ? ['data-context-path', data.contextPath]
-      : data.action !== undefined ? ['data-action', data.action] : null;
+      : data.readerTab !== undefined ? ['data-reader-tab', data.readerTab]
+        : data.action !== undefined ? ['data-action', data.action] : null;
   fn();
   if (region && key && !active.isConnected) {
     const next = region.querySelector(`[${key[0]}="${CSS.escape(key[1])}"]`);
@@ -191,7 +194,9 @@ function renderControls() {
     if (input.value === 'loaded') label.querySelector('.label-text').textContent = 'Loaded by ' + SHORT_AGENT[ui.agent];
     label.querySelector('.count').textContent = ordered.filter(a => matchesFilter(a, input.value, ui.agent, flagged)).length;
   }
-  $('summary').innerHTML = total
+  $('summary').innerHTML = ui.view === 'table' && total
+    ? plural(visible.length, 'file') + ' shown'
+    : total
     ? `<b>${esc(ui.agent)}</b> is predicted to load <b>${loadedCount(ui.agent)} of ${total}</b> files (${esc(formatBytes(budget.totals.Expected))}) in <span class="mono">${esc(scopeLabel(model.cwd))}</span>`
     : 'No context files recognized';
   $('budget-controls').hidden = !budget.codex;
@@ -531,45 +536,43 @@ function sizeFacts(a) {
 }
 
 
- // Safe, deliberately limited Markdown preview. All user text is escaped; no raw HTML or remote resources.
-function markdownPreview(source) {
-  const inline = s => esc(s).replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  const lines = source.split(/\r?\n/);
-  let html = '', fence = null, code = [], list = '';
-  const closeList = () => { if (list) { html += '</' + list + '>'; list = ''; } };
-  for (const line of lines) {
-    if (fence) {
-      if (line.trim().startsWith(fence)) { html += '<pre><code>' + esc(code.join('\n')) + '</code></pre>'; fence = null; code = []; }
-      else code.push(line);
-      continue;
-    }
-    const start = line.match(/^\s*(\x60{3,}|~{3,})/);
-    if (start) { closeList(); fence = start[1]; continue; }
-    const heading = line.match(/^(#{1,6})\s+(.+)$/);
-    const item = line.match(/^\s*([-*+]|\d+\.)\s+(.+)$/);
-    if (item) {
-      const type = /\d/.test(item[1]) ? 'ol' : 'ul';
-      if (list !== type) { closeList(); list = type; html += '<' + type + '>'; }
-      const task = item[2].match(/^\[([ xX])\]\s+(.*)$/);
-      html += '<li>' + (task ? '<span aria-hidden="true">' + (task[1] === ' ' ? '☐' : '☑') + '</span> ' + inline(task[2]) : inline(item[2])) + '</li>';
-      continue;
-    }
-    closeList();
-    if (heading) { const n = Math.min(6, heading[1].length + 2); html += '<h' + n + '>' + inline(heading[2]) + '</h' + n + '>'; }
-    else if (/^\s*(---+|\*\*\*+)\s*$/.test(line)) html += '<hr>';
-    else if (/^>\s?/.test(line)) html += '<blockquote>' + inline(line.replace(/^>\s?/, '')) + '</blockquote>';
-    else if (line.trim()) html += '<p>' + inline(line) + '</p>';
-  }
-  closeList();
-  if (fence) html += '<pre><code>' + esc(code.join('\n')) + '</code></pre>';
-  return html;
+const readerTabs = ['preview', 'raw'];
+const isMarkdown = path => /\.(md|mdc|markdown)$/i.test(path);
+
+function readerMarkup(markdown) {
+  if (!markdown) return '<pre class="excerpt"><code id="reader-source"></code></pre>';
+  const tabs = readerTabs.map(tab => `<button type="button" id="reader-tab-${tab}" role="tab" data-reader-tab="${tab}" aria-controls="reader-${tab}">${tab === 'preview' ? 'Preview' : 'Raw'}</button>`).join('');
+  return '<div class="reader-content"><div class="reader-tabs" role="tablist" aria-label="File content">' + tabs + '</div>'
+    + '<article class="markdown-reader" id="reader-preview" role="tabpanel" aria-labelledby="reader-tab-preview" tabindex="0" hidden></article>'
+    + '<div id="reader-raw" role="tabpanel" aria-labelledby="reader-tab-raw" tabindex="0" hidden><pre class="excerpt reader-raw"><code id="reader-source"></code></pre></div></div>';
 }
 
+function setReaderTab(tab) {
+  reader.tab = tab;
+  for (const name of readerTabs) {
+    const button = $('reader-tab-' + name);
+    const active = name === tab;
+    button.setAttribute('aria-selected', String(active));
+    button.tabIndex = active ? 0 : -1;
+    $('reader-' + name).hidden = !active;
+  }
+  const preview = $('reader-preview');
+  if (tab === 'preview' && !preview.hasChildNodes()) {
+    reader.preview ??= renderMarkdown(reader.text, {path: reader.path, hasFile: path => artifactByPath.has(path)})
+      || '<p class="empty-note">This file is empty.</p>';
+    preview.innerHTML = reader.preview;
+  }
+}
 
 function renderInspector() {
   const box = $('inspector');
+  if (ui.view === 'overview') {
+    box.replaceChildren();
+    return;
+  }
   const a = artifactByPath.get(ui.selected);
   if (!a) {
+    reader = null;
     box.innerHTML = '<h2 class="name" id="inspector-name" tabindex="-1">Readout</h2><p class="empty-note">'
       + (model.artifacts.length
         ? 'Select a file to see why each agent is predicted to load it or not.'
@@ -612,35 +615,40 @@ function renderInspector() {
   const references = (items, out) => items.slice(0, 20).map(r => reference(r, out)).join('')
     + (items.length > 20 ? `<li class="fine">Showing 20 of ${items.length}</li>` : '');
 
-  box.innerHTML = `<p class="path">${esc(dir ? dir + '/' : 'project root')}</p>`
+  const explorer = ui.view === 'table';
+  const sameDocument = reader?.path === a.path && reader.text === a.text && reader.view === ui.view;
+  const analysisOpen = sameDocument && box.querySelector('.reader-analysis')?.open;
+  const otherAgentsOpen = sameDocument && box.querySelector('.other-agents')?.open;
+  if (!sameDocument) {
+    reader = {path: a.path, text: a.text, view: ui.view, tab: explorer ? 'preview' : 'raw', preview: null};
+  }
+  const markdown = isMarkdown(a.path);
+  const title = `<div class="reader-title"><p class="path">${esc(dir ? dir + '/' : 'project root')}</p>`
     + `<h2 class="name" id="inspector-name" tabindex="-1">${esc(artifactTitle(a))}</h2>`
     + `<p class="facts"><span>${esc(a.kind)}</span>${sizeFacts(a)}`
-    + (position >= 0 ? `<span>File <b>${position + 1}</b> of <b>${visible.length}</b> shown</span>` : '') + '</p>'
-    + (ui.view === 'table' ? '<div class="reader-content">' + '<h3 class="reader-label">File content</h3>'
-    + (/\.(md|mdc|markdown)$/i.test(a.path) && a.text ? `<article class="markdown-reader">${markdownPreview(a.text)}</article><details class="raw-source"><summary>Raw source</summary><pre class="excerpt">${esc(a.text)}</pre></details>` : `<pre class="excerpt">${a.text ? esc(a.text) : '(empty file)'}</pre>`) + '</div><details class="reader-analysis"><summary>Agent analysis & connections</summary>' + alerts
-    + `<ul class="verdicts" aria-label="Selected agent prediction">${verdicts[0]}</ul>`
-    + (ui.view === 'table' ? `<details class="other-agents"><summary>Other agents</summary><ul class="verdicts">${verdicts.slice(1).join('')}</ul></details>` : `<ul class="verdicts" aria-label="Other agent predictions">${verdicts.slice(1).join('')}</ul>`)
+    + (position >= 0 ? `<span>File <b>${position + 1}</b> of <b>${visible.length}</b> shown</span>` : '') + '</p></div>';
+
+  const analysis = alerts + `<ul class="verdicts" aria-label="Selected agent prediction">${verdicts[0]}</ul>`
+    + (explorer ? `<details class="other-agents"${otherAgentsOpen ? ' open' : ''}><summary>Other agents</summary><ul class="verdicts">${verdicts.slice(1).join('')}</ul></details>`
+      : `<ul class="verdicts" aria-label="Other agent predictions">${verdicts.slice(1).join('')}</ul>`)
     + `<p class="fine">Working directory ${esc(scopeLabel(model.cwd))} · Claude mode ${esc(CLAUDE_MODES[model.claudeMode])}</p>`
     + '<h3>Connections</h3>'
     + (outgoing.length || incoming.length
       ? `<ul class="connections">${references(outgoing, true)}${references(incoming, false)}</ul>`
       : '<p class="empty-note">No @path references to or from this file.</p>')
-    + '<p class="fine">Standalone @path lines found by the limited parser. "Found" means the file is in this inventory, not that an agent loaded it.</p>' + '</details>' : '' + alerts
-    + `<ul class="verdicts" aria-label="Selected agent prediction">${verdicts[0]}</ul>`
-    + (ui.view === 'table' ? `<details class="other-agents"><summary>Other agents</summary><ul class="verdicts">${verdicts.slice(1).join('')}</ul></details>` : `<ul class="verdicts" aria-label="Other agent predictions">${verdicts.slice(1).join('')}</ul>`)
-    + `<p class="fine">Working directory ${esc(scopeLabel(model.cwd))} · Claude mode ${esc(CLAUDE_MODES[model.claudeMode])}</p>`
-    + '<h3>Connections</h3>'
-    + (outgoing.length || incoming.length
-      ? `<ul class="connections">${references(outgoing, true)}${references(incoming, false)}</ul>`
-      : '<p class="empty-note">No @path references to or from this file.</p>')
-    + '<p class="fine">Standalone @path lines found by the limited parser. "Found" means the file is in this inventory, not that an agent loaded it.</p>' + '<h3 class="reader-label">File content</h3>'
-    + (/\.(md|mdc|markdown)$/i.test(a.path) && a.text ? `<article class="markdown-reader">${markdownPreview(a.text)}</article><details class="raw-source"><summary>Raw source</summary><pre class="excerpt">${esc(a.text)}</pre></details>` : `<pre class="excerpt">${a.text ? esc(a.text) : '(empty file)'}</pre>`));
+    + '<p class="fine">Standalone @path lines found by the limited parser. "Found" means the file is in this inventory, not that an agent loaded it.</p>';
+
+  const content = readerMarkup(markdown);
+  box.innerHTML = title + (explorer ? content + `<details class="reader-analysis"${analysisOpen ? ' open' : ''}><summary>Agent analysis &amp; connections</summary>${analysis}</details>`
+    : analysis + '<h3>File content</h3>' + content);
+  $('reader-source').textContent = a.text;
+  if (markdown) setReaderTab(reader.tab);
 }
 
 function focusInspector() {
   const heading = $('inspector-name');
   if (heading) heading.focus({preventScroll: true});
-  $('inspector').scrollIntoView({block: 'nearest'});
+  (ui.view === 'table' && heading ? heading : $('inspector')).scrollIntoView({block: 'nearest'});
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -817,6 +825,7 @@ function setAgent(agent, announce = false) {
 }
 
 function reset(name, files, note, start = {}) {
+  reader = null;
   ui.files = files;
   ui.project = name;
   ui.note = note;
@@ -920,6 +929,38 @@ document.addEventListener('click', event => {
   }
   probe(path);
   if (target.classList.contains('row')) focusInspector();
+  else if (ui.view === 'table' && event.detail > 0) $('inspector-name')?.scrollIntoView({block: 'nearest'});
+});
+
+$('inspector').addEventListener('click', event => {
+  const tab = event.target.closest('[data-reader-tab]');
+  if (tab) {
+    setReaderTab(tab.dataset.readerTab);
+    tab.focus({preventScroll: true});
+    return;
+  }
+  const link = event.target.closest('[data-reader-path]');
+  if (!link) return;
+  event.preventDefault();
+  const {readerPath, readerHeading} = link.dataset;
+  if (readerPath !== ui.selected || !readerHeading) follow(readerPath);
+  if (!readerHeading || !$('reader-preview')) return;
+  setReaderTab('preview');
+  const heading = $(readerHeading);
+  if (heading) {
+    heading.focus({preventScroll: true});
+    heading.scrollIntoView({block: 'nearest'});
+  }
+});
+
+$('inspector').addEventListener('keydown', event => {
+  const tab = event.target.dataset.readerTab;
+  if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 'preview' : event.key === 'End' ? 'raw'
+    : tab === 'preview' ? 'raw' : 'preview';
+  setReaderTab(next);
+  $('reader-tab-' + next).focus({preventScroll: true});
 });
 
 $('options').addEventListener('keydown', event => {

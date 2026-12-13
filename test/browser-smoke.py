@@ -135,8 +135,12 @@ def scenario_snapshot_escaping_and_audit(page, snapshot):
     page.locator('#snapshot').set_input_files(str(snapshot))
     expect(total(page)).to_have_text('4')
     probe(page, 'docs/notes.md')
-    assert '<script>' in page.locator('#inspector pre').inner_text()
-    assert not page.locator('#inspector script').count()
+    page.get_by_role('tab', name='Preview').click()
+    expect(page.locator('#reader-preview')).to_have_text('<script>throw Error("injected")</script>')
+    expect(page.locator('#reader-preview script')).to_have_count(0)
+    page.get_by_role('tab', name='Raw').click()
+    expect(page.locator('#reader-source')).to_be_visible()
+    assert page.locator('#reader-source').text_content() == '<script>throw Error("injected")</script>'
     with page.expect_download() as dl:
         page.locator('#export').click()
     data = json.loads(Path(dl.value.path()).read_text())
@@ -307,6 +311,101 @@ def scenario_mobile(page):
     expect(page.locator('#options .option').first).to_be_visible()
 
 
+def scenario_markdown_reader(page):
+    source = "\r\n".join([
+        "", "# Local reader", "", "> A local document.", "", "## Details", "",
+        "- [x] Review", "  - [ ] Follow up", "",
+        "| Workflow | Owner | Status | Notes | Stage | Updated |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Review | Maintainers | Ready | Wider than a small phone | Draft | Today |",
+        "", "~~~js", 'const message = "<img src=x>"; // ' + 'x' * 110, "~~~", "",
+        "[Jump to details](#details) and [linked file](other.md#linked-heading).",
+        "[External docs](https://example.com/guide)",
+        "", "<script>document.title = 'changed'</script>",
+        '<img src="https://example.com/raw.png">', "",
+        "![Image alternative](https://example.com/image.png)",
+        "[Unsafe](jav&#x61;script:alert(1))",
+        "[Protocol relative](//example.com/test)", "",
+    ])
+    snapshot = write_snapshot('markdown.json', 'Markdown fixture', [
+        {'path': 'docs/reader.md', 'text': source},
+        {'path': 'docs/other.md', 'text': '# Linked heading'},
+        {'path': '.cursor/rules/blank.mdc', 'text': ''},
+    ])
+    page.locator('#snapshot').set_input_files(str(snapshot))
+    page.locator('[data-view="table"]').click()
+    page.locator('#matrix [data-path="docs/reader.md"]').click()
+    tablist = page.get_by_role('tablist', name='File content')
+    preview = tablist.get_by_role('tab', name='Preview')
+    raw = tablist.get_by_role('tab', name='Raw')
+    panel = page.get_by_role('tabpanel', name='Preview')
+    expect(preview).to_have_attribute('aria-selected', 'true')
+    expect(page.locator('.reader-analysis')).not_to_have_attribute('open', '')
+    expect(panel.get_by_role('heading', name='Local reader')).to_be_visible()
+    expect(panel.get_by_role('columnheader', name='Status')).to_be_visible()
+    expect(panel.get_by_role('cell', name='Ready')).to_be_visible()
+    expect(panel.locator('.hljs-keyword')).to_have_text('const')
+    expect(panel.locator('.task-box').nth(0)).to_be_checked()
+    expect(panel.locator('.task-box').nth(1)).to_be_disabled()
+    expect(panel.locator('.task-box').nth(1)).not_to_be_checked()
+    expect(panel.locator('script, img, iframe, svg, [onerror]')).to_have_count(0)
+    expect(panel.locator('a[href]')).to_have_count(3)
+    expect(panel).to_contain_text('Image alternative')
+    external = panel.get_by_role('link', name='External docs')
+    expect(external).to_have_attribute('target', '_blank')
+    expect(external).to_have_attribute('rel', 'noopener noreferrer')
+
+    raw.click()
+    expect(raw).to_have_attribute('aria-selected', 'true')
+    expect(preview).to_have_attribute('tabindex', '-1')
+    expect(panel).to_be_hidden()
+    assert page.locator('#reader-source').text_content() == source
+    page.locator('#agent-switch input[value="Claude Code"]').check()
+    expect(raw).to_have_attribute('aria-selected', 'true')
+    raw.focus()
+    raw.press('Home')
+    expect(preview).to_be_focused()
+    expect(panel).to_be_visible()
+    preview.press('ArrowRight')
+    expect(raw).to_be_focused()
+    raw.press('ArrowRight')
+    expect(preview).to_be_focused()
+
+    panel.get_by_role('link', name='Jump to details').click()
+    expect(panel.get_by_role('heading', name='Details')).to_be_focused()
+    panel.get_by_role('link', name='linked file').click()
+    expect(readout_name(page)).to_have_text('other.md')
+    expect(panel.get_by_role('heading', name='Linked heading')).to_be_focused()
+    assert page.evaluate('location.hash') == ''
+
+    page.locator('#matrix [data-path=".cursor/rules/blank.mdc"]').click()
+    expect(panel).to_contain_text('This file is empty.')
+    raw.click()
+    assert page.locator('#reader-source').text_content() == ''
+    page.locator('#matrix [data-path="docs/reader.md"]').click()
+    expect(preview).to_have_attribute('aria-selected', 'true')
+    for width in (1440, 1024, 820, 390, 320):
+        page.set_viewport_size({'width': width, 'height': 850})
+        placement = '#list #inspector' if width < 720 else '#bench > #inspector'
+        expect(page.locator(placement)).to_be_visible()
+        expect(panel.get_by_role('table')).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+        if width >= 901:
+            rail = page.locator('.instrument').bounding_box()
+            reader = page.locator('#inspector').bounding_box()
+            assert abs(rail['y'] - reader['y']) <= 1 and reader['width'] > 2 * rail['width'], (width, rail, reader)
+        if width <= 390:
+            for selector in ('.reader-table', '.reader-code pre'):
+                region = panel.locator(selector)
+                assert region.evaluate('(el) => el.scrollWidth > el.clientWidth'), (width, selector)
+            raw.click()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+            preview.click()
+    page.set_viewport_size({'width': 1440, 'height': 1000})
+    page.locator('[data-view="spectrum"]').click()
+    page.locator('#demo').click()
+
+
 def scenario_no_url_state(page):
     """Nothing about the project is written to the address bar."""
     assert page.evaluate('location.search + location.hash') == ''
@@ -333,13 +432,14 @@ def main():
         scenario_status_legend(page)
         scenario_keyboard_focus(page)
         scenario_mobile(page)
+        scenario_markdown_reader(page)
         scenario_no_url_state(page)
 
         # Checked across every scenario above.
         assert not errors, errors
         assert not [x for x in requests if x.startswith(('http://', 'https://'))], requests
         browser.close()
-    print('PASS: CLI hidden files and symlink exclusion; browser demo first view, agent lens, evidence, import chain, table, search, scope, snapshot, escaped content, audit download, folder picker, reset, duplicate findings, doctor draft, budget and zero limit, status legend, keyboard listbox and focus, phone readout and touch targets, no URL state, no network requests throughout, mobile width')
+    print('PASS: CLI hidden files and symlink exclusion; browser demo first view, agent lens, evidence, import chain, table, search, scope, snapshot, escaped content, audit download, folder picker, reset, duplicate findings, doctor draft, budget and zero limit, status legend, keyboard listbox and focus, phone readout and touch targets, Markdown tables and code, Preview/Raw keyboard and pointer, safe offline links, responsive reader, no URL state, no network requests throughout, mobile width')
 
 
 if __name__ == '__main__':

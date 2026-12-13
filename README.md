@@ -70,9 +70,12 @@ flowchart LR
   D --> G[Metadata audit]
 ```
 
-A browser UI and a Node CLI share the same artifact classifier. The resolver is a pure JavaScript function; it needs neither file system access nor a model API. A second pure module, `src/view.mjs`, turns its output into display decisions (order, filters, spectrum window, chain, ruler) without ever deciding a status. The release HTML is generated from readable source files and runs without runtime dependencies. File previews are escaped text, not executable Markdown/HTML.
+A browser UI and a Node CLI share the same artifact classifier. The resolver is a pure JavaScript function; it needs neither file system access nor a model API. A second pure module, `src/view.mjs`, turns its output into display decisions (order, filters, spectrum window, chain, ruler) without ever deciding a status.
+
+The File Explorer opens Markdown in Preview and offers a Raw tab for the original source. Preview includes tables, read-only task lists and highlighting for common fenced-code languages. Raw HTML and image alt text display as text. Project links open recognized files in the explorer and explicit HTTP(S) links open in a separate tab. The generated `index.html` includes the parser, highlighter, styles and license notices and runs offline.
 
 ```sh
+npm ci --ignore-scripts
 npm test       # Node's built-in test runner
 npm run build  # regenerate index.html
 ```
@@ -89,7 +92,9 @@ Next: test against real project fixtures, improve structured import parsing, add
 
 ## Inspiration and dependencies
 
-[Archify](https://github.com/tt-a1i/archify) inspired the emphasis on source-backed visualization. No Archify code, assets or runtime are included. No third-party runtime dependencies. Project name is provisional; trademark and package-name availability have not been checked.
+[Archify](https://github.com/tt-a1i/archify) inspired the emphasis on source-backed visualization. No Archify code, assets or runtime are included. Project name is provisional; trademark and package-name availability have not been checked.
+
+The build bundles [markdown-it](https://github.com/markdown-it/markdown-it) and [Highlight.js](https://highlightjs.org/) with [esbuild](https://esbuild.github.io/). See [third-party license notices](THIRD_PARTY_NOTICES.txt).
 
 ## Browser validation
 
@@ -98,6 +103,7 @@ Browser tests are development-only. With Python 3.12 and Node 22:
 ```sh
 python -m pip install -r test/requirements.txt
 python -m playwright install chromium
+npm ci --ignore-scripts
 npm run build
 python test/browser-smoke.py
 python test/browser-production.py
