@@ -207,10 +207,9 @@ function renderClarity() {
     ['differ', 'Different across agents', o.different, 'Files with different predicted statuses in the three models.']
   ];
   const categories = [
-    ['Instructions', 'Instructions', 'Project guidance, conventions and boundaries.'],
+    ['Instructions', 'Project Instructions', 'Project guidance and rules, including agent-specific instructions.'],
     ['Skill', 'Skills', 'Reusable procedures and specialized workflows.'],
-    ['Rule', 'Rules', 'Guidance associated with settings or file paths.'],
-    ['Knowledge', 'Documentation', 'Project reference material the agent may read.']
+    ['Knowledge', 'Knowledge', 'Project reference material the agent may read.']
   ];
   const available = c['On demand'];
   const explanation = c.Expected === 0

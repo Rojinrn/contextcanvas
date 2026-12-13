@@ -61,13 +61,15 @@ export function skillDescription(artifact) {
 }
 
 // Counts describe the recognized inventory and the selected static model, not an actual session.
+const displayCategory = kind => kind === 'Rule' ? 'Instructions' : kind;
+
 export function projectOverview(model, agent) {
   const statuses = Object.fromEntries(STATUSES.map(status => [status, 0]));
-  const categories = {Instructions: 0, Skill: 0, Rule: 0, Knowledge: 0};
+  const categories = {Instructions: 0, Skill: 0, Knowledge: 0};
   let different = 0;
   for (const artifact of model.artifacts) {
     statuses[artifact.links[agent].status]++;
-    categories[artifact.kind]++;
+    categories[displayCategory(artifact.kind)]++;
     if (new Set(AGENTS.map(a => artifact.links[a].status)).size > 1) different++;
   }
   return {total: model.artifacts.length, statuses, categories, different, warnings: model.warnings.length};
@@ -104,7 +106,7 @@ export function matchesFilter(artifact, filter, agent, flagged) {
 export function visibleArtifacts(ordered, {filter = 'all', agent, query = '', category = 'All', flagged}) {
   const q = query.trim().toLowerCase();
   return ordered.filter(a => matchesFilter(a, filter, agent, flagged)
-    && (category === 'All' || a.kind === category)
+    && (category === 'All' || displayCategory(a.kind) === category)
     && (!q || a.path.toLowerCase().includes(q)));
 }
 

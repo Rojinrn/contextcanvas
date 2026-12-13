@@ -192,7 +192,7 @@ test('overview distinguishes automatic files from on-demand skills in a skill-he
   assert.equal(o.statuses['On demand'], 40);
   assert.equal(o.statuses['Not auto-loaded'], 61);
   assert.equal(o.different, 40);
-  assert.deepEqual(o.categories, {Instructions: 0, Skill: 40, Rule: 0, Knowledge: 61});
+  assert.deepEqual(o.categories, {Instructions: 0, Skill: 40, Knowledge: 61});
   assert.equal(Object.values(o.statuses).reduce((a,b) => a+b, 0), o.total);
   assert.equal(o.warnings, m.warnings.length);
   assert.equal(projectOverview(m, 'Claude Code').statuses['On demand'], 0);
@@ -200,4 +200,13 @@ test('overview distinguishes automatic files from on-demand skills in a skill-he
   assert.equal(artifactTitle(skill), 'skill-0');
   assert.equal(skillDescription(skill), 'Synthetic procedure');
   assert.equal(visibleArtifacts(m.artifacts, {agent: 'Codex', filter: 'on-demand', flagged: flaggedPaths(m)}).length, 40);
+});
+
+
+test('project instructions combine instruction and rule files without changing their kinds', () => {
+  const model = analyze([file('AGENTS.md'), file('CLAUDE.md'), file('.cursor/rules/swift.mdc'), file('docs/reference.md')]);
+  const overview = projectOverview(model, 'Codex');
+  assert.deepEqual(overview.categories, {Instructions: 3, Skill: 0, Knowledge: 1});
+  const selected = visibleArtifacts(model.artifacts, {agent: 'Codex', category: 'Instructions', flagged: flaggedPaths(model)});
+  assert.deepEqual(selected.map(a => a.kind).sort(), ['Instructions', 'Instructions', 'Rule']);
 });

@@ -657,9 +657,8 @@ select { padding-right: var(--s6); max-width: 300px; text-overflow: ellipsis; }
         <label class="visually-hidden" for="category">Kind</label>
         <select id="category">
           <option value="All">All kinds</option>
-          <option>Instructions</option>
-          <option>Skill</option>
-          <option>Rule</option>
+          <option value="Instructions">Project Instructions</option>
+          <option value="Skill">Skills</option>
           <option>Knowledge</option>
         </select>
       </div>
@@ -1278,13 +1277,15 @@ function skillDescription(artifact) {
 }
 
 // Counts describe the recognized inventory and the selected static model, not an actual session.
+const displayCategory = kind => kind === 'Rule' ? 'Instructions' : kind;
+
 function projectOverview(model, agent) {
   const statuses = Object.fromEntries(STATUSES.map(status => [status, 0]));
-  const categories = {Instructions: 0, Skill: 0, Rule: 0, Knowledge: 0};
+  const categories = {Instructions: 0, Skill: 0, Knowledge: 0};
   let different = 0;
   for (const artifact of model.artifacts) {
     statuses[artifact.links[agent].status]++;
-    categories[artifact.kind]++;
+    categories[displayCategory(artifact.kind)]++;
     if (new Set(AGENTS.map(a => artifact.links[a].status)).size > 1) different++;
   }
   return {total: model.artifacts.length, statuses, categories, different, warnings: model.warnings.length};
@@ -1321,7 +1322,7 @@ function matchesFilter(artifact, filter, agent, flagged) {
 function visibleArtifacts(ordered, {filter = 'all', agent, query = '', category = 'All', flagged}) {
   const q = query.trim().toLowerCase();
   return ordered.filter(a => matchesFilter(a, filter, agent, flagged)
-    && (category === 'All' || a.kind === category)
+    && (category === 'All' || displayCategory(a.kind) === category)
     && (!q || a.path.toLowerCase().includes(q)));
 }
 
@@ -1704,10 +1705,9 @@ function renderClarity() {
     ['differ', 'Different across agents', o.different, 'Files with different predicted statuses in the three models.']
   ];
   const categories = [
-    ['Instructions', 'Instructions', 'Project guidance, conventions and boundaries.'],
+    ['Instructions', 'Project Instructions', 'Project guidance and rules, including agent-specific instructions.'],
     ['Skill', 'Skills', 'Reusable procedures and specialized workflows.'],
-    ['Rule', 'Rules', 'Guidance associated with settings or file paths.'],
-    ['Knowledge', 'Documentation', 'Project reference material the agent may read.']
+    ['Knowledge', 'Knowledge', 'Project reference material the agent may read.']
   ];
   const available = c['On demand'];
   const explanation = c.Expected === 0
