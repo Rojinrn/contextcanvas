@@ -41,7 +41,7 @@ def page_for(browser, overview=False, **options):
     page.goto((root / 'index.html').as_uri())
     expect(page.locator('#clarity')).to_be_visible()
     if not overview:
-        page.locator('[data-view="spectrum"]').click()
+        open_diagnostics(page)
         page.wait_for_selector('#inspector-name')
     page.start_url = page.url
     return page
@@ -56,7 +56,15 @@ def clean_exit(page):
     page.close()
 
 
+def open_diagnostics(page):
+    page.locator('#workspace-nav [data-view="contracts"]').click()
+    page.locator('.contract-diagnostics summary').click() if not page.locator('.contract-diagnostics').evaluate('(el) => el.open') else None
+    page.locator('#contracts [data-view="spectrum"]').click()
+
+
 def set_scope(page, value):
+    if not page.locator('#scenario').evaluate('(el) => el.open'):
+        page.locator('#scenario > summary').click()
     page.locator('#scope').fill(value)
     page.locator('#scope').press('Tab')
 
@@ -239,6 +247,7 @@ def scenario_claude_modes(browser):
     page = page_for(browser, viewport={'width': 1440, 'height': 1000})
     both = write_snapshot(tmp_dir / 'modes.json', [{'path': 'AGENTS.md', 'text': 'Shared'}, {'path': 'CLAUDE.md', 'text': 'Claude only'}], 'Modes')
     import_snapshot(page, both, 2)
+    page.locator('#scenario > summary').click()
     load = page.locator('#agents [data-agent="Claude Code"] .load')
     for mode, expected in (('fallback', '1/2'), ('both', '2/2'), ('claude', '1/2')):
         page.locator('#claude-mode').select_option(mode)
@@ -355,7 +364,7 @@ def scenario_hostile(browser):
     for agent in ('Claude Code', 'Cursor rules'):
         page.locator(f'#agents input[value="{agent}"]').check()
     page.locator('[data-view="explorer"]').click()
-    page.locator('[data-view="spectrum"]').click()
+    open_diagnostics(page)
     injected = page.evaluate('''() => ({
         scripts: document.scripts.length,
         handlers: [...document.querySelectorAll('*')].filter(e => [...e.attributes].some(a => a.name.startsWith('on'))).map(e => e.outerHTML.slice(0, 80)),
@@ -555,7 +564,7 @@ def scenario_clarity(browser):
     page.locator('#search').fill('reference-60')
     expect(items).to_have_count(1)
     page.locator('#search').fill('')
-    page.locator('[data-view="spectrum"]').click()
+    open_diagnostics(page)
     expect(page.locator('#options .option').first).to_be_visible()
     page.locator('[data-view="overview"]').click()
     page.set_viewport_size({'width': 390, 'height': 844})

@@ -65,7 +65,15 @@ def readout_name(page):
     return page.locator('#inspector-name')
 
 
+def open_diagnostics(page):
+    page.locator('#workspace-nav [data-view="contracts"]').click()
+    page.locator('.contract-diagnostics summary').click() if not page.locator('.contract-diagnostics').evaluate('(el) => el.open') else None
+    page.locator('#contracts [data-view="spectrum"]').click()
+
+
 def set_scope(page, value):
+    if not page.locator('#scenario').evaluate('(el) => el.open'):
+        page.locator('#scenario > summary').click()
     page.locator('#scope').fill(value)
     page.locator('#scope').press('Tab')
 
@@ -77,7 +85,7 @@ def open_app(page):
         page.goto((root / 'index.html').as_uri())
     expect(page.locator('#clarity')).to_be_visible()
     expect(page.locator('#bench')).to_be_hidden()
-    page.locator('[data-view="spectrum"]').click()
+    open_diagnostics(page)
     page.wait_for_selector('#options .option')
     assert total(page).inner_text() == '11'
     # First use: the demo opens in src/ui on the file Codex skips, with the findings summary above the spectrum.
@@ -127,7 +135,7 @@ def scenario_explorer_search_and_scope(page):
     set_scope(page, 'src')
     expect(page.locator('#error')).to_have_text('')
     set_scope(page, 'src/ui')
-    page.locator('[data-view="spectrum"]').click()
+    open_diagnostics(page)
     expect(page.locator('#agent-switch')).to_be_hidden()
 
 
@@ -251,7 +259,7 @@ def scenario_status_legend(page):
     item = page.locator('#explorer-list [data-path="docs/product.md"]')
     expect(item.locator('.activation-status')).to_have_text('Not automatically loaded')
     expect(page.locator('#legend')).to_be_hidden()
-    page.locator('[data-view="spectrum"]').click()
+    open_diagnostics(page)
     page.locator('#demo').click()
 
 
@@ -295,7 +303,7 @@ def scenario_keyboard_focus(page):
     expect(readout_name(page)).to_have_text('README.md')
     expect(current).to_have_attribute('data-path', 'README.md')
     expect(page.locator('#explorer-list [tabindex="0"]')).to_have_count(1)
-    page.locator('[data-view="spectrum"]').click()
+    open_diagnostics(page)
     page.locator('#demo').click()
 
 
@@ -406,7 +414,7 @@ def scenario_explorer_activation(page):
     expect(items).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.emulate_media(color_scheme='light')
-    page.locator('[data-view="spectrum"]').click()
+    open_diagnostics(page)
     page.locator('#demo').click()
 
 
@@ -503,7 +511,7 @@ def scenario_markdown_reader(page):
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
             preview.click()
     page.set_viewport_size({'width': 1440, 'height': 1000})
-    page.locator('[data-view="spectrum"]').click()
+    open_diagnostics(page)
     page.locator('#demo').click()
 
 
@@ -515,6 +523,8 @@ def scenario_workspace_header(page):
     nav = page.locator('#workspace-nav')
     switch = page.locator('#agent-switch')
     expect(nav.get_by_role('button', name='File explorer')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#scenario')).not_to_have_attribute('open', '')
+    page.locator('#scenario > summary').click()
     expect(page.locator('.premise')).to_contain_text('Static predictions')
     navigation = nav.bounding_box()
     agents = switch.bounding_box()

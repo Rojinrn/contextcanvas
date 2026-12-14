@@ -35,6 +35,7 @@
       <button class="button quiet-action" id="export" type="button"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-download"/></svg>Export audit</button>
     </div>
   </div>
+  <details class="scenario" id="scenario"><summary>Analysis settings <span id="scenario-label"></span></summary>
   <div class="session">
     <div class="field-inline">
       <label for="scope">Working directory</label>
@@ -42,7 +43,7 @@
       <datalist id="scope-dirs"></datalist>
     </div>
     <div class="field-inline">
-      <label for="claude-mode">Claude instruction mode</label>
+      <label for="claude-mode">Claude mode (Claude only)</label>
       <select id="claude-mode">
         <option value="fallback">Default (fallback)</option>
         <option value="both">Both files</option>
@@ -51,6 +52,7 @@
     </div>
     <p class="premise"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-info"/></svg><span><strong>Static predictions</strong> Based on documented loading rules.</span></p>
   </div>
+  </details>
   <p class="error" id="error" role="alert"></p>
 </header>
 
@@ -58,7 +60,7 @@
   <nav class="workspace-nav" id="workspace-nav" tabindex="-1" aria-label="Workspace view">
     <button type="button" data-view="overview" aria-pressed="true">Overview</button>
     <button type="button" data-view="explorer" aria-pressed="false">File explorer</button>
-    <button type="button" data-view="spectrum" aria-pressed="false">Advanced analysis</button>
+    <button type="button" data-view="contracts" aria-pressed="false">Context tests <span id="contract-count"></span></button>
   </nav>
   <fieldset class="agent-switch" id="agent-switch">
     <legend class="visually-hidden">Agent</legend>
@@ -70,6 +72,13 @@
 <section class="attention" id="attention" aria-labelledby="attention-title" data-region></section>
 
 <main class="clarity sheet" id="clarity" aria-labelledby="clarity-title" data-region></main>
+<main class="contracts sheet" id="contracts" aria-labelledby="contracts-title" hidden>
+  <header class="contract-head"><div><p class="clarity-kicker">Prevent context regressions</p><h2 id="contracts-title" tabindex="-1">Context tests</h2><p>Choose the instructions and skills your agents should discover. Export a contract to check the same expectations in CI.</p></div><button class="button" type="button" data-view="explorer">Choose files</button></header>
+  <div class="contract-actions"><label class="button file-button">Import contract<input id="contract-import" type="file" accept=".json,application/json"></label><button class="button primary" id="contract-download" type="button" disabled>Download contract</button></div>
+  <p id="contract-message" role="status"></p><div id="contract-results" data-region></div>
+  <section class="contract-how"><h3>Run on every change</h3><p>Save the downloaded file in your project, then run this command from the project root using the updated CLI:</p><pre><code>contextcanvas --check contextcanvas.contracts.json</code></pre><p class="fine">0 = all pass · 2 = unmet expectations · 1 = invalid or incomplete scan. Static predictions only, not agent execution or compliance.</p></section>
+  <details class="contract-diagnostics"><summary>Optional diagnostics</summary><p>Inspect instruction order, byte budget, cross-agent discovery and setup findings.</p><button class="button" type="button" data-view="spectrum">Open diagnostics</button></details>
+</main>
 <main class="bench" id="bench" hidden>
   <div class="instrument sheet">
     <section class="spectrum" id="spectrum" aria-labelledby="spectrum-title" tabindex="-1">

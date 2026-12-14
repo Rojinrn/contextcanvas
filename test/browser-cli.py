@@ -1,3 +1,4 @@
+import json
 """Exercise a real ContextCanvas CLI report over file:// with an offline browser."""
 
 import os
@@ -106,6 +107,26 @@ def exercise_project(browser, parent, screenshots):
     expect(page.locator('#explorer-list [data-path=".agents/skills/release-check/SKILL.md"]')).to_be_visible()
     expect(page.locator('#explorer-count')).to_contain_text('10')
     capture(page, 'file-explorer', screenshots)
+    page.locator('#explorer-list [data-path=".agents/skills/release-check/SKILL.md"]').click()
+    expect(page.locator('#contract-expect')).to_have_value('On demand')
+    page.locator('[data-action="add-contract"]').click()
+    expect(page.locator('#contract-feedback')).to_contain_text('Added')
+    page.locator('[data-action="add-contract"]').click()
+    expect(page.locator('#contract-feedback')).to_contain_text('Already')
+    page.locator('#workspace-nav [data-view="contracts"]').click()
+    expect(page.locator('#contract-results')).to_contain_text('1 passed · 0 failed')
+    with page.expect_download() as downloaded:
+        page.locator('#contract-download').click()
+    contract = json.loads(downloaded.value.path().read_text())
+    assert contract == {'schema': 1, 'checks': [{'agent': 'codex', 'cwd': '.', 'path': '.agents/skills/release-check/SKILL.md', 'expect': 'On demand'}]}
+    page.locator('[data-action="remove-contract"]').click()
+    expect(page.locator('#contract-download')).to_be_disabled()
+    page.locator('#contract-import').set_input_files({'name': 'contract.json', 'mimeType': 'application/json', 'buffer': json.dumps(contract).encode()})
+    expect(page.locator('#contract-results')).to_contain_text('1 passed · 0 failed')
+    page.locator('#contract-import').set_input_files({'name': 'invalid.json', 'mimeType': 'application/json', 'buffer': b'{}'})
+    expect(page.locator('#contract-message')).to_contain_text('Could not import')
+    expect(page.locator('#contract-results')).to_contain_text('1 passed · 0 failed')
+    page.locator('#workspace-nav [data-view="explorer"]').click()
     page.locator('#search').fill('releases')
     expect(page.locator('#explorer-list [data-path]')).to_have_count(1)
     page.locator('#category').select_option('Skill')
@@ -127,11 +148,14 @@ def exercise_project(browser, parent, screenshots):
     panel.get_by_role('link', name='project instructions').click()
     expect(panel.get_by_role('heading', name='Working agreements')).to_be_focused()
 
+    page.locator('#scenario > summary').click()
     page.locator('#scope').fill('packages/queue')
     page.locator('#scope').press('Tab')
     page.locator('[data-view="overview"]').click()
     expect(page.locator('#clarity')).to_contain_text('Claude Code · packages/queue')
-    page.locator('[data-view="spectrum"]').click()
+    page.locator('#workspace-nav [data-view="contracts"]').click()
+    page.locator('.contract-diagnostics summary').click()
+    page.locator('#contracts [data-view="spectrum"]').click()
     expect(page.locator('#chain')).to_be_visible()
     expect(page.locator('#findings')).to_contain_text('Unresolved')
     assert page.url == url

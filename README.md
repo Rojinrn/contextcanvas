@@ -24,7 +24,7 @@ The CLI opens the scanned project in Overview. See the [File Explorer](docs/asse
 
 Define the discovery behavior your project depends on, then verify it locally or in CI. Unlike a runtime context usage breakdown, a contract tests an explicit expectation against the project's static model before a session starts.
 
-Create `contextcanvas.contracts.json` in your project:
+In File explorer, select a file, choose the expectation, and click **Add to tests**. Open **Context tests** to review the static results, import an existing contract, or download a new one. Save the downloaded file in your project. You can also write it by hand:
 
 ```json
 {
@@ -75,7 +75,7 @@ On Windows, replace `/tmp` with an existing temporary directory such as PowerShe
 | `contextcanvas --output report.html` | Save to a new `.html` or `.htm` file. Relative output paths start from your current directory. |
 | `contextcanvas --help` or `contextcanvas --version` | Print usage or version. |
 
-The report opens on **Overview** with the files your scan discovered and the selected agent's predicted behavior. **File Explorer** provides search, filters and the Markdown Reader. **Advanced analysis** includes the context spectrum, instruction chain, byte budget and findings. Change the agent or working directory in the report to explore a different static scenario. Rerun ContextCanvas after editing files to generate an updated report.
+The report opens on **Overview** with the files your scan discovered and the selected agent's predicted behavior. **File Explorer** provides search, filters and the Markdown Reader. **Context tests** lets you define and export assertions. Optional diagnostics (under Context tests, or via Review findings on Overview) retains the cross-agent comparison, instruction chain, byte budget and findings. Open **Analysis settings** to change the working directory or Claude mode. Rerun ContextCanvas after editing files to generate an updated report.
 
 ### Privacy and retention
 

@@ -1143,3 +1143,36 @@ body { background: radial-gradient(ellipse at 50% 0, var(--brand-glow), transpar
   .bench[data-workspace-mode="explorer"] .readout { --reader-padding: 16px; min-height: 0; margin: 0; border-color: var(--rule); border-radius: 12px; }
   .bench[data-workspace-mode="explorer"] .reader-tabs { margin-top: 16px; }
 }
+
+
+/* Compact analysis settings and a focused contract workflow. */
+.scenario { margin: 8px 0 12px; }
+.scenario > summary { cursor: pointer; color: var(--ink-2); font-size: 13px; padding: 6px 0; overflow-wrap: anywhere; }
+#scenario-label { margin-inline-start: 8px; color: var(--ink-3); font-size: 12px; }
+.scenario .session { margin-top: 6px; }
+#contracts[hidden] { display: none !important; }
+.contracts { max-width: 820px; width: calc(100% - 2 * var(--workspace-gutter)); margin: 0 auto var(--s6); padding: clamp(16px, 3vw, 32px); border-radius: 16px; }
+.contract-head, .contract-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.contract-head > div, .contract-row > div { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.contract-head h2 { font-size: clamp(24px, 3vw, 32px); margin-bottom: 8px; }
+.contract-head p, .contract-how p, .contract-diagnostics p { color: var(--ink-2); }
+.contract-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 12px; }
+.contract-actions .primary { background: var(--workspace-primary); color: var(--workspace-primary-ink); }
+.contract-actions button:disabled { opacity: .55; cursor: not-allowed; }
+#contract-message, #contract-feedback { color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.contract-empty, .contract-how, .contract-diagnostics { border: 1px solid var(--rule); border-radius: 10px; padding: 16px; margin-top: 16px; }
+.contract-empty p, .contract-how p, .contract-diagnostics p { margin: 8px 0; }
+.contract-how pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--sheet-2); border-radius: 8px; }
+.contract-list { list-style: none; padding: 0; margin: 12px 0; }
+.contract-list li { border-top: 1px solid var(--rule); padding: 14px 0; overflow-wrap: anywhere; }
+.contract-list li > p { margin-top: 6px; }
+.contract-status { display: inline-block; font-weight: 700; margin-inline-end: 8px; }
+.contract-status.pass { color: var(--activation-green); }
+.contract-status.fail { color: var(--alert); }
+.contract-status.unknown { color: var(--ink-3); }
+.contract-diagnostics summary { cursor: pointer; font-weight: 600; }
+.contract-picker { margin-top: 12px; border-top: 1px solid var(--rule); padding-top: 12px; }
+.contract-picker label { display: block; font-size: 13px; font-weight: 650; margin-bottom: 6px; }
+.contract-picker > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.contract-picker select { max-width: 100%; }
+@media (max-width: 719px) { .contract-picker select, .contract-picker button, .contract-actions .button { min-height: 44px; } }

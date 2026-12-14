@@ -33,6 +33,7 @@
     "report.mjs",
     "open-browser.mjs",
     "src/core.mjs",
+    "src/contracts.mjs",
     "/index.html",
     "THIRD_PARTY_NOTICES.txt"
   ],
