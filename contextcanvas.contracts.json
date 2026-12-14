@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "agent": "codex",
+      "cwd": ".",
+      "path": "AGENTS.md",
+      "expect": "Fits"
+    },
+    {
+      "agent": "codex",
+      "cwd": ".",
+      "path": ".agents/skills/context-rule-review/SKILL.md",
+      "expect": "On demand"
+    },
+    {
+      "agent": "claude",
+      "cwd": ".",
+      "path": "CLAUDE.md",
+      "expect": "Expected"
+    }
+  ]
+}

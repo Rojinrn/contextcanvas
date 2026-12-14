@@ -7,6 +7,7 @@ import {AGENTS, analyze} from './src/core.mjs';
 import {scanProject, MAX_ENTRIES} from './scanner.mjs';
 import {renderReport, saveReport} from './report.mjs';
 import {openBrowser} from './open-browser.mjs';
+import {readContracts, evaluateContracts} from './contracts.mjs';
 
 const agents = new Map(AGENTS.map(name => [name.split(' ', 1)[0].toLowerCase(), name]));
 
@@ -17,6 +18,7 @@ Usage: contextcanvas [project-directory] [options]
 Scans the current directory by default and opens a private, offline HTML report.
 
   --agent <codex|claude|cursor>  Initial agent (default: codex)
+  --check <contract.json>      Verify static context contracts; no browser or report
   --no-open                    Generate the report without opening the browser
   --output <path.html>         Save to a new .html or .htm file
   --help, -h                   Show this help
@@ -30,7 +32,8 @@ export function parseOptions(args) {
     args,
     allowPositionals: true,
     options: {
-      agent: {type: 'string', default: 'codex'},
+      agent: {type: 'string'},
+      check: {type: 'string'},
       'no-open': {type: 'boolean'},
       output: {type: 'string'},
       help: {type: 'boolean', short: 'h'},
@@ -39,11 +42,15 @@ export function parseOptions(args) {
   });
   if (positionals.length > 1) throw Error('Pass at most one project directory.');
   if (positionals[0] === '') throw Error('Project directory cannot be empty.');
-  if (!agents.has(values.agent)) throw Error('Unknown agent. Choose codex, claude or cursor.');
+  if (!agents.has(values.agent ?? 'codex')) throw Error('Unknown agent. Choose codex, claude or cursor.');
   if (values.output !== undefined && !['.html', '.htm'].includes(extname(values.output).toLowerCase())) {
     throw Error('--output must name a new .html or .htm file.');
   }
-  return {project: positionals[0] ?? '.', output: values.output, agent: agents.get(values.agent),
+  if (values.check !== undefined && (!values.check || values.agent !== undefined || values.output !== undefined || values['no-open'])) {
+    throw Error('--check requires a contract path and cannot be combined with --agent, --output or --no-open.');
+  }
+  return {project: positionals[0] ?? '.', output: values.output, agent: agents.get(values.agent ?? 'codex'),
+    ...(values.check !== undefined ? {check: values.check} : {}),
     open: !values['no-open'], help: Boolean(values.help), version: Boolean(values.version)};
 }
 
@@ -75,6 +82,14 @@ async function main(args) {
     return 0;
   }
 
+  let checks;
+  if (options.check !== undefined) {
+    try { checks = await readContracts(resolve(options.check)); }
+    catch (error) {
+      console.error('Invalid contract. ' + printable(error.message));
+      return 1;
+    }
+  }
   const root = resolve(options.project);
   console.log(`ContextCanvas\n\nScanning ${printable(basename(root) || root)}…`);
   let project;
@@ -83,6 +98,24 @@ async function main(args) {
   } catch (error) {
     console.error(`Scan failed for ${printable(root)}. ${printable(scanError(error))}`);
     return 1;
+  }
+
+  if (checks) {
+    try {
+      const results = evaluateContracts(project, checks);
+      console.log('\nContext contracts (static predictions, not runtime observations)');
+      for (const result of results) {
+        const scenario = result.agent + ' · ' + (result.cwd || '.') + (result.agent === 'claude' ? ' · ' + result.claudeMode : '');
+        console.log(printable((result.pass ? 'PASS' : 'FAIL') + ' [' + scenario + '] ' + result.path));
+        console.log(printable('  Expected: ' + result.expect + ' | Modeled: ' + result.actual + ' — ' + result.reason));
+      }
+      const failed = results.filter(result => !result.pass).length;
+      console.log('\n' + (results.length - failed) + ' passed, ' + failed + ' failed.');
+      return failed ? 2 : 0;
+    } catch (error) {
+      console.error('Contract check inconclusive. ' + printable(error.message));
+      return 1;
+    }
   }
 
   let report;

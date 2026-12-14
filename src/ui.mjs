@@ -2,6 +2,7 @@ import {AGENTS, STATUSES, analyze, audit, kind, decodeUtf8, rawSizeFits, utf8Len
 import {DEMO} from './demo.mjs';
 import {STATUS_HELP, SHORT_AGENT, FINDING_TITLES, dirName, fileName, formatBytes, exactBytes, middleEllipsis, tailEllipsis, displayOrder, flaggedPaths, matchesFilter, visibleArtifacts, spectrumWindow, directoryRuns, codexChain, importTree, budgetRuler, limitShare, attentionSummary, phoneGroups, glyph, glyphIcon, flagIcon, artifactTitle, skillDescription, projectOverview} from './view.mjs';
 import {renderMarkdown} from './markdown.mjs';
+import {validateContracts, evaluateContracts, MAX_CONTRACT_BYTES} from './contracts.mjs';
 import {EXPLORER_FILE_TYPE, explorerActivation, explorerDirectories} from './explorer.mjs';
 
 // Browser UI, B.2 "Context Instrument". Predictions come from core.mjs and display decisions from
@@ -44,6 +45,7 @@ const report = projectData ? JSON.parse(projectData) : null;
 // UI state. The analysis inputs are the files, the working directory and the Claude mode.
 const ui = {
   files: DEMO,
+  contracts: [],
   project: DEMO_NAME,
   note: DEMO_NOTE,
   agent: AGENTS[0],
@@ -152,6 +154,7 @@ function render() {
     if (!visible.some(a => a.path === ui.selected)) ui.selected = visible[0]?.path ?? null;
     renderControls();
     renderClarity();
+    renderContracts();
     renderAttention();
     renderInspector();
     renderFiles();
@@ -189,6 +192,7 @@ function buildControls() {
 
 function renderControls() {
   $('project').textContent = ui.project;
+  $('scenario-label').textContent = scopeLabel(model.cwd) + (ui.agent === 'Claude Code' ? ' · ' + CLAUDE_MODES[model.claudeMode] : '');
   $('scan-note').textContent = ui.note;
   const total = model.artifacts.length;
   for (const input of document.querySelectorAll('input[name="agent"], input[name="agent-phone"]')) input.checked = input.value === ui.agent;
@@ -252,7 +256,7 @@ function renderClarity() {
     + (review ? '<ul class="clarity-findings">' + review + '</ul>' : '<p class="clarity-help">No warnings from the implemented checks. This is not a guarantee of correct setup.</p>')
     + '<button class="button" type="button" data-action="overview-review">Review findings and setup advice</button></section></div>'
     + '<footer class="clarity-foot"><p>Predictions from project files, not a recorded agent session.</p>'
-    + '<button class="linkish" type="button" data-action="overview-spectrum">Advanced analysis</button></footer>';
+    + '<button class="linkish" type="button" data-action="open-contracts">Create context tests</button></footer>';
 }
 
 function exploreOverview(filter = 'all', category = 'All') {
@@ -297,15 +301,17 @@ function parkInspector() {
 
 function renderFiles() {
   const home = ui.view === 'overview';
+  const contracts = ui.view === 'contracts';
   const explorer = ui.view === 'explorer';
   const bench = $('bench');
   $('clarity').hidden = !home;
-  bench.hidden = home;
-  $('attention').hidden = home || explorer;
+  bench.hidden = home || contracts;
+  $('contracts').hidden = !contracts;
+  $('attention').hidden = home || explorer || contracts;
   bench.dataset.workspaceMode = ui.view;
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === ui.view));
   if (!explorer) $('explorer-list').replaceChildren();
-  if (home) {
+  if (home || contracts) {
     parkInspector();
     $('list').replaceChildren();
     $('agent-switch').classList.add('shown');
@@ -610,7 +616,7 @@ function setReaderTab(tab) {
 
 function renderInspector() {
   const box = $('inspector');
-  if (ui.view === 'overview') {
+  if (ui.view === 'overview' || ui.view === 'contracts') {
     box.replaceChildren();
     return;
   }
@@ -689,7 +695,7 @@ function renderInspector() {
     + (!explorer && position >= 0 ? `<span>File <b>${position + 1}</b> of <b>${visible.length}</b> shown</span>` : '') + '</p>'
     + (description ? `<p class="reader-skill-description">${esc(description)}</p>` : '')
     + (activation ? `<div class="reader-activation"><p>${explorerStatus(activation)}<span class="activation-agent">${esc(explorerAgent(ui.agent))}</span></p>`
-      + `<p class="reader-reason">${esc(tailEllipsis(activation.reason, 280))}</p></div>` : '') + '</div>';
+      + `<p class="reader-reason">${esc(tailEllipsis(activation.reason, 280))}</p></div>` : '') + (explorer ? contractPicker(a) : '') + '</div>';
 
   const analysis = alerts + `<ul class="verdicts" aria-label="Selected agent prediction">${verdicts[0]}</ul>`
     + (explorer ? `<details class="other-agents"${otherAgentsOpen ? ' open' : ''}><summary>Other agents</summary><ul class="verdicts">${verdicts.slice(1).join('')}</ul></details>`
@@ -857,6 +863,100 @@ function renderDoctor() {
     + ' The inventory may be incomplete; global settings, agent versions and actual session reads are not checked.</p>';
 }
 
+// Context tests: user-authored assertions, with the same pure resolver as the CLI.
+const contractAgent = () => ui.agent === 'Codex' ? 'codex' : ui.agent === 'Claude Code' ? 'claude' : 'cursor';
+const manifest = () => ({schema: 1, checks: ui.contracts});
+const serializeContract = data => {
+  const pretty = JSON.stringify(data, null, 2) + '\n';
+  return utf8Length(pretty) <= MAX_CONTRACT_BYTES ? pretty : JSON.stringify(data);
+};
+let contractImportGeneration = 0;
+function contractPicker(a) {
+  const agent = contractAgent();
+  const status = a.links[ui.agent].status;
+  const fits = agent === 'codex' && /(^|\/)AGENTS(?:\.override)?\.md$/.test(a.path);
+  const options = [['Expected', 'Expected to load'], ['On demand', 'Available on demand'], ...(fits ? [['Fits', 'Fits instruction byte budget']] : [])];
+  const initial = status === 'On demand' ? 'On demand' : fits && status === 'Expected' ? 'Fits' : 'Expected';
+  return '<div class="contract-picker"><label for="contract-expect">Test this file for ' + esc(explorerAgent(ui.agent)) + '</label>'
+    + '<div><select id="contract-expect">' + options.map(([value, label]) => '<option value="' + value + '"' + (value === initial ? ' selected' : '') + '>' + label + '</option>').join('')
+    + '</select><button class="button" type="button" data-action="add-contract">Add to tests</button></div>'
+    + '<p class="fine">Scenario: ' + esc(scopeLabel(model.cwd)) + (agent === 'claude' ? ' · ' + esc(CLAUDE_MODES[model.claudeMode]) : '') + (fits ? ' · assumed limit ' + esc(formatBytes(ui.limit)) : '') + '</p>'
+    + '<p id="contract-feedback" role="status"></p></div>';
+}
+function addContract() {
+  const agent = contractAgent();
+  const expect = $('contract-expect').value;
+  const check = {agent, cwd: model.cwd || '.', path: ui.selected, expect};
+  if (agent === 'claude') check.claudeMode = model.claudeMode;
+  if (expect === 'Fits') check.budgetBytes = ui.limit;
+  const feedback = $('contract-feedback');
+  try {
+    const normalized = validateContracts({schema: 1, checks: [check]})[0];
+    const existing = ui.contracts.length ? validateContracts(manifest()) : [];
+    if (existing.some(c => JSON.stringify(c) === JSON.stringify(normalized))) {
+      feedback.textContent = 'Already in your tests.';
+      return;
+    }
+    const next = {schema: 1, checks: [...ui.contracts, check]};
+    validateContracts(next);
+    if (utf8Length(serializeContract(next)) > MAX_CONTRACT_BYTES) throw Error('Contract exceeds 64 KiB.');
+    ui.contracts.push(check);
+    renderContracts();
+    feedback.textContent = 'Added. Open Context tests to review or download.';
+  } catch (e) { feedback.textContent = e.message; }
+}
+function renderContracts() {
+  const count = ui.contracts.length;
+  $('contract-count').textContent = count ? '(' + count + ')' : '';
+  $('contract-download').disabled = !count;
+  if (ui.view !== 'contracts') return;
+  const box = $('contract-results');
+  if (!count) {
+    box.innerHTML = '<div class="contract-empty"><h3>No tests yet</h3><p>Open File explorer, select a file and choose Add to tests. Or import an existing contract.</p><button class="button" type="button" data-action="choose-contract-files">Explore files</button></div>';
+    return;
+  }
+  let results;
+  let error;
+  try {
+    results = evaluateContracts({files: ui.files, skipped: report?.skipped ?? 0, limits: report?.limits ?? {entryLimitReached: false}}, validateContracts(manifest()));
+  } catch (e) { error = e.message; }
+  const passed = results?.filter(r => r.pass).length;
+  box.innerHTML = '<p class="contract-summary">' + (error ? 'Inconclusive — ' + esc(error) : '<strong>' + passed + ' passed · ' + (count - passed) + ' failed</strong> in this snapshot') + '</p>'
+    + (!report ? '<p class="fine">Browser inventory preview only; scan completeness is not verified. Run the CLI for CI results.</p>' : '<p class="fine">Point-in-time preview. Rerun the CLI after changing project files.</p>')
+    + '<ul class="contract-list">' + ui.contracts.map((c, i) => {
+      const result = results?.[i];
+      const tone = result ? result.pass ? 'pass' : 'fail' : 'unknown';
+      const label = result ? result.pass ? 'Pass' : 'Fail' : 'Inconclusive';
+      return '<li><div class="contract-row"><div><span class="contract-status ' + tone + '">' + label + '</span><strong>' + esc(c.path) + '</strong>'
+        + '<p class="fine">' + esc(c.agent + ' · ' + c.cwd + (c.agent === 'claude' ? ' · ' + (c.claudeMode ?? 'fallback') : '') + (c.expect === 'Fits' ? ' · ' + (c.budgetBytes ?? DEFAULT_CODEX_BUDGET) + ' bytes' : '')) + '</p></div>'
+        + '<button class="button" type="button" data-action="remove-contract" data-index="' + i + '" aria-label="Remove test ' + (i + 1) + '">Remove</button></div>'
+        + '<p>Expected: <b>' + esc(c.expect) + '</b>' + (result ? ' · Modeled: <b>' + esc(result.actual) + '</b></p><p class="fine">' + esc(result.reason) : '') + '</p></li>';
+    }).join('') + '</ul>';
+}
+$('contract-download').addEventListener('click', () => {
+  if (ui.contracts.length) download(new Blob([serializeContract(manifest())], {type: 'application/json'}), 'contextcanvas.contracts.json');
+});
+$('contract-import').addEventListener('change', async event => {
+  const input = event.target;
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  const generation = ui.generation;
+  const importGeneration = ++contractImportGeneration;
+  try {
+    if (file.size > MAX_CONTRACT_BYTES) throw Error('Contract exceeds 64 KiB.');
+    const data = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer()));
+    validateContracts(data);
+    if (generation !== ui.generation || importGeneration !== contractImportGeneration) return;
+    // Import replaces the draft only after successful validation.
+    ui.contracts = data.checks;
+    $('contract-message').textContent = 'Imported contract; replaced the previous draft.';
+    renderContracts();
+  } catch (e) {
+    if (generation === ui.generation && importGeneration === contractImportGeneration) $('contract-message').textContent = 'Could not import contract: ' + e.message;
+  }
+});
+
 // ---------------------------------------------------------------------------------------------
 // Actions
 
@@ -871,7 +971,7 @@ function clearFilters() {
 // File links in panels: show the file, clearing filters only if they hide it, then move focus to the readout.
 function follow(path) {
   if (!artifactByPath.has(path)) return;
-  if (ui.view === 'overview') ui.view = 'explorer';
+  if (ui.view === 'overview' || ui.view === 'contracts') ui.view = 'explorer';
   if (ui.view === 'explorer') {
     ui.explorerPane = 'reader';
     ui.explorerFocus = path;
@@ -893,6 +993,9 @@ function setAgent(agent, announce = false) {
 
 function reset(name, files, note, start = {}) {
   reader = null;
+  ui.contracts = [];
+  $('contract-message').textContent = '';
+  $('scenario').open = false;
   ui.files = files;
   ui.project = name;
   ui.note = note;
@@ -980,6 +1083,7 @@ document.addEventListener('click', event => {
     ui.view = view;
     if (view === 'explorer') ui.explorerPane = 'files';
     render();
+    if (view === 'contracts') $('contracts-title').focus({preventScroll: true});
     return;
   }
   if (action === 'overview-filter') {
@@ -997,10 +1101,24 @@ document.addEventListener('click', event => {
     $('findings').scrollIntoView({block: 'start'});
     return;
   }
-  if (action === 'overview-spectrum') {
-    ui.view = 'spectrum';
+  if (action === 'choose-contract-files') {
+    exploreOverview();
+    return;
+  }
+  if (action === 'open-contracts') {
+    ui.view = 'contracts';
     render();
-    $('workspace-nav').querySelector('[data-view="spectrum"]').focus();
+    $('contracts-title').focus({preventScroll: true});
+    return;
+  }
+  if (action === 'add-contract') {
+    addContract();
+    return;
+  }
+  if (action === 'remove-contract') {
+    ui.contracts.splice(Number(target.dataset.index), 1);
+    renderContracts();
+    $('contracts-title').focus({preventScroll: true});
     return;
   }
   if (action === 'demo') {

@@ -20,6 +20,29 @@ Until the package name and first public release are confirmed, do **not** run th
 
 The CLI opens the scanned project in Overview. See the [File Explorer](docs/assets/cli/file-explorer.png) and [Markdown Reader](docs/assets/cli/markdown-reader.png) from the same synthetic project.
 
+## Context contracts: test your agent setup
+
+Define the discovery behavior your project depends on, then verify it locally or in CI. Unlike a runtime context usage breakdown, a contract tests an explicit expectation against the project's static model before a session starts.
+
+In File explorer, select a file, choose the expectation, and click **Add to tests**. Open **Context tests** to review the static results, import an existing contract, or download a new one. Save the downloaded file in your project. You can also write it by hand:
+
+```json
+{
+  "schema": 1,
+  "checks": [
+    {"agent": "codex", "cwd": ".", "path": "AGENTS.md", "expect": "Fits"},
+    {"agent": "codex", "cwd": ".", "path": ".agents/skills/review/SKILL.md", "expect": "On demand"},
+    {"agent": "claude", "cwd": ".", "path": "CLAUDE.md", "expect": "Expected"}
+  ]
+}
+```
+
+```sh
+contextcanvas --check contextcanvas.contracts.json
+```
+
+Use your actual paths. The command prints PASS/FAIL, the modeled result and the reason, without opening a browser, writing a report or printing file contents. Exit codes: `0` all assertions pass, `2` unmet assertions, `1` invalid input, scan failure or incomplete coverage. It can run as a CI step; the repository uses its own [contract](contextcanvas.contracts.json) in CI. See [contract format and limits](docs/CONTRACTS.md).
+
 ## Why this exists
 
 Switching between coding agents turns a simple project into a collection of Markdown files, nested instructions, skills and tool-specific rules. A normal file tree shows where files live, but not how each agent is expected to discover them.
@@ -47,11 +70,12 @@ On Windows, replace `/tmp` with an existing temporary directory such as PowerShe
 | `contextcanvas` | Scan the current directory and open the report with the OS web or HTML-file handler. |
 | `contextcanvas /path/to/project` | Scan a different directory. Quote paths that contain spaces. |
 | `contextcanvas --agent claude` | Open with Claude Code selected. Available values are `codex` (default), `claude`, and `cursor`. |
+| `contextcanvas --check contextcanvas.contracts.json` | Verify explicit static context assertions; no report or browser. |
 | `contextcanvas --no-open` | Generate the report and print its path without launching a browser. |
 | `contextcanvas --output report.html` | Save to a new `.html` or `.htm` file. Relative output paths start from your current directory. |
 | `contextcanvas --help` or `contextcanvas --version` | Print usage or version. |
 
-The report opens on **Overview** with the files your scan discovered and the selected agent's predicted behavior. **File Explorer** provides search, filters and the Markdown Reader. **Advanced analysis** includes the context spectrum, instruction chain, byte budget and findings. Change the agent or working directory in the report to explore a different static scenario. Rerun ContextCanvas after editing files to generate an updated report.
+The report opens on **Overview** with the files your scan discovered and the selected agent's predicted behavior. **File Explorer** provides search, filters and the Markdown Reader. **Context tests** lets you define and export assertions. Optional diagnostics (under Context tests, or via Review findings on Overview) retains the cross-agent comparison, instruction chain, byte budget and findings. Open **Analysis settings** to change the working directory or Claude mode. Rerun ContextCanvas after editing files to generate an updated report.
 
 ### Privacy and retention
 
