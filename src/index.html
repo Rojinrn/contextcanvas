@@ -17,12 +17,21 @@
   <div class="bar">
     <div class="workspace-identity">
       <h1 class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#mark"/></svg>ContextCanvas</h1>
-      <p class="source"><span class="source-name" id="project"></span><span id="scan-note"></span></p>
+      <div class="source">
+        <span class="source-name" id="project"></span><span id="scan-note"></span>
+        <span id="report-date" hidden>Point-in-time scan · <time id="scan-time"></time></span>
+        <details id="scan-details" class="scan-details" hidden>
+          <summary id="scan-details-label">Scan details</summary>
+          <p>Coverage is limited to supported project context files. Common dependency, build and metadata directories are excluded, and symbolic links are skipped.</p>
+          <p id="scan-limits"></p>
+          <ul id="scan-skips" hidden></ul>
+        </details>
+      </div>
     </div>
     <div class="actions">
-      <label class="button file-button primary"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-folder"/></svg>Open folder<input id="folder" type="file" webkitdirectory multiple></label>
-      <label class="button file-button"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-upload"/></svg>Import snapshot<input id="snapshot" type="file" accept=".json,application/json"></label>
-      <button class="button quiet-action" id="demo" type="button">Demo</button>
+      <label class="button file-button primary" data-browser-only hidden><svg class="workspace-icon" aria-hidden="true"><use href="#icon-folder"/></svg>Open folder<input id="folder" type="file" webkitdirectory multiple></label>
+      <label class="button file-button" data-browser-only hidden><svg class="workspace-icon" aria-hidden="true"><use href="#icon-upload"/></svg>Import snapshot<input id="snapshot" type="file" accept=".json,application/json"></label>
+      <button class="button quiet-action" id="demo" type="button" data-browser-only hidden>Demo</button>
       <button class="button quiet-action" id="export" type="button"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-download"/></svg>Export audit</button>
     </div>
   </div>
@@ -76,7 +85,7 @@
       <div class="empty-state" id="empty-state" hidden>
         <p class="empty-title">No context files recognized</p>
         <p>ContextCanvas reads AGENTS.md, CLAUDE.md, Claude and Cursor rules, skills and the docs folder. None were recognized in this selection. Agents may still receive instructions and context from elsewhere.</p>
-        <p class="empty-actions"><button class="button" type="button" data-action="demo">Explore the synthetic demo</button></p>
+        <p class="empty-actions" data-browser-only hidden><button class="button" type="button" data-action="demo">Explore the synthetic demo</button></p>
       </div>
 
       <div class="filters" id="filter-bar">
@@ -167,7 +176,7 @@
   </div>
 </main>
 
-<footer class="footer">ContextCanvas reads project files locally and makes no network requests. Static predictions from documented rules; no agent session telemetry.</footer>
+<footer class="footer">ContextCanvas reads project files locally and makes no network requests. Static predictions from documented rules; no agent session telemetry.<span id="report-refresh" hidden> Rerun <code>contextcanvas</code> to update this report.</span></footer>
 
 <p class="visually-hidden" id="announce" aria-live="polite"></p>
 
@@ -267,6 +276,7 @@
 </svg>
 
 <template id="third-party-notices"><pre>/*LICENSES*/</pre></template>
+<!--CONTEXTCANVAS_PROJECT_DATA-->
 <script>/*JS*/</script>
 </body>
 </html>

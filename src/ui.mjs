@@ -38,6 +38,8 @@ const DEMO_NOTE = 'No files from your device';
 // The demo opens on a prediction worth reading: an override that makes Codex skip a file.
 const DEMO_START = {cwd: 'src/ui', path: 'src/ui/AGENTS.md'};
 const CLAUDE_MODES = {fallback: 'Default (fallback)', both: 'Both files', claude: 'CLAUDE.md only'};
+const projectData = $('project-data')?.textContent;
+const report = projectData ? JSON.parse(projectData) : null;
 
 // UI state. The analysis inputs are the files, the working directory and the Claude mode.
 const ui = {
@@ -620,14 +622,16 @@ function renderInspector() {
       box.innerHTML = '<div class="reader-title"><h2 class="name" id="inspector-name" tabindex="-1">No file open</h2><p class="empty-note">'
         + (model.artifacts.length
           ? 'Clear the search or filters to find a file to read.'
-          : 'Open a folder or import a snapshot to see its context files here.')
+          : report ? 'The scan found no supported context files to read.'
+            : 'Open a folder or import a snapshot to see its context files here.')
         + '</p></div>';
       return;
     }
     box.innerHTML = '<h2 class="name" id="inspector-name" tabindex="-1">Readout</h2><p class="empty-note">'
       + (model.artifacts.length
         ? 'Select a file to see why each agent is predicted to load it or not.'
-        : 'Nothing to read yet. Open a folder that contains AGENTS.md, CLAUDE.md, rules or skills, or explore the synthetic demo.')
+        : report ? 'The scan found no supported context files to read.'
+          : 'Nothing to read yet. Open a folder that contains AGENTS.md, CLAUDE.md, rules or skills, or explore the synthetic demo.')
       + '</p>';
     return;
   }
@@ -921,6 +925,43 @@ function loadDemo() {
   ui.generation++;
   showError('');
   reset(DEMO_NAME, DEMO, DEMO_NOTE, DEMO_START);
+}
+
+function loadReport({project, files, agent, scannedAt, skipped, limits}) {
+  $('report-date').hidden = false;
+  $('report-refresh').hidden = false;
+  $('scan-details').hidden = false;
+  const stamp = $('scan-time');
+  stamp.dateTime = scannedAt;
+  stamp.textContent = new Date(scannedAt).toLocaleString(undefined, {
+    year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    timeZone: 'UTC', timeZoneName: 'short'
+  });
+  $('scan-limits').textContent = `Limits per scan: ${MAX_FILES} files, ${formatBytes(MAX_BYTES)} per file and ${limits.maxEntries.toLocaleString()} directory entries.`;
+  if (skipped || limits.entryLimitReached) {
+    $('scan-details-label').textContent = limits.entryLimitReached
+      ? 'Partial scan · entry limit reached' : `Scan details · ${plural(skipped, 'entry skipped', 'entries skipped')}`;
+  }
+  const reasons = [
+    [limits.size, 'over the file size limit'],
+    [limits.count, 'beyond the file count limit'],
+    [limits.permissions, 'with permission denied'],
+    [limits.unreadable, 'unreadable or changed during the scan'],
+    [limits.symlinks, 'symbolic links'],
+    [limits.excluded, 'excluded by name, including any descendants'],
+    [limits.unsupported, 'unsupported entries']
+  ];
+  if (limits.entryLimitReached) reasons.push([null, 'Some directory contents were left unvisited.']);
+  const list = $('scan-skips');
+  for (const [count, reason] of reasons) {
+    if (count === 0) continue;
+    const item = document.createElement('li');
+    item.textContent = count === null ? reason : `${count.toLocaleString()} ${reason}`;
+    list.append(item);
+  }
+  list.hidden = !list.childElementCount;
+  if (AGENTS.includes(agent)) ui.agent = agent;
+  reset(project, files, '');
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1221,4 +1262,8 @@ phone.addEventListener('change', () => {
 });
 
 buildControls();
-loadDemo();
+if (report) loadReport(report);
+else {
+  for (const control of document.querySelectorAll('[data-browser-only]')) control.hidden = false;
+  loadDemo();
+}

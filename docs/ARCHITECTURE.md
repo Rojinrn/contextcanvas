@@ -40,6 +40,14 @@
 
 **Trade-offs.** The HTML grows and contributors install pinned packages before building. Raw source is inserted as text. Preview disables raw HTML, shows image descriptions as text, and allows explicit HTTP(S) links and links to scanned files. Unlabeled, unsupported and large fences remain readable as plain code.
 
+## ADR-006 — Generate the standalone report from the CLI (2026-12-14)
+
+**Decision.** Make the Node CLI the primary entry point. The CLI and JSON snapshot command call the same bounded scanner. The CLI inserts the inventory and scan metadata into an inert JSON block in the existing HTML build. Escaping opening angle brackets keeps project data inside that block. The browser initializes the existing Overview from the payload and runs the same pure resolver that powers the demo and imports. The package bundles the built report, the scanner and license notices and needs only Node's built-ins when installed.
+
+**Why.** The browser folder picker depends on platform discovery behavior, and the snapshot path requires a second, manual import. A local server would also need lifecycle and port handling. Reusing the standalone HTML lets the CLI open the report and exit. Native desktop launchers provide the handoff without a new dependency. Review the [PR research note](https://github.com/Rojinrn/contextcanvas/pull/21#issuecomment-7699990562), [HTML script data block rules](https://html.spec.whatwg.org/multipage/scripting.html#the-script-element), and [npm package manifest](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/).
+
+**Trade-offs.** Reports contain raw project text and remain on disk for reuse or manual cleanup. The report shows a point-in-time scan and surfaces omissions separately from static predictions. The scanner skips observed symbolic links. Filesystem traversal assumes a stable tree, since portable Node APIs do not pin ancestor directory handles across traversal. Desktop opening depends on the system handler. A failed launch leaves a usable report at the printed path.
+
 ## Boundaries
 
 - `src/core.mjs`: classifier, simple metadata and import parsing, resolver, findings with stable codes, and the metadata-only audit ([AUDIT.md](AUDIT.md), schema 2). Pure functions; unit-tested.
@@ -47,7 +55,8 @@
 - `src/markdown.mjs`: safe Markdown preview for the browser readout. It does not interpret activation or import rules.
 - `src/ui.mjs`: UI state, drawing, events, folder/snapshot selection and export. Records `cc:analyze`, `cc:render` and `cc:probe` User Timing measures for tests.
 - `src/demo.mjs`: synthetic example.
-- `scan.mjs`: Node file inventory with known-directory exclusions and basic bounds. Does not execute input.
+- `scanner.mjs`: bounded Node filesystem inventory and scan coverage metadata. Both `cli.mjs` and the snapshot command in `scan.mjs` call this module.
+- `report.mjs`: inserts escaped JSON into the built template and writes a new report. `open-browser.mjs` hands the local report to the OS desktop launcher.
 - `build.mjs`: release HTML generation.
 
 Data flow: raw local files → filtered artifacts → expected links and findings → view model → spectrum, table, instruction chain, readout. Static status must never be silently promoted to observed status.

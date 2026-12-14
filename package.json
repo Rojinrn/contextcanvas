@@ -1,1 +1,35 @@
-{"name":"contextcanvas","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test","build":"node build.mjs","scan":"node scan.mjs"},"engines":{"node":">=22"},"dependencies":{"highlight.js":"11.12.0","markdown-it":"15.0.3"},"devDependencies":{"esbuild":"0.28.2"}}
+{
+  "name": "contextcanvas",
+  "version": "0.1.0",
+  "description": "Scan a project's AI context and open an interactive offline report.",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "contextcanvas": "./cli.mjs"
+  },
+  "exports": "./scanner.mjs",
+  "files": [
+    "cli.mjs",
+    "scanner.mjs",
+    "scan.mjs",
+    "report.mjs",
+    "open-browser.mjs",
+    "src/core.mjs",
+    "/index.html",
+    "THIRD_PARTY_NOTICES.txt"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.mjs",
+    "prepack": "npm run build",
+    "scan": "node scan.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "highlight.js": "11.12.0",
+    "markdown-it": "15.0.3"
+  }
+}

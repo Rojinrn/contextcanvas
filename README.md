@@ -4,9 +4,9 @@
 
 A local-first, read-only inspector for project instructions, agent skills, rules and documentation. Stop guessing which guidance is expected to load when switching between coding agents.
 
-![ContextCanvas showing the synthetic demo: a context spectrum with one column per file and one row per agent, the readout for the selected file, and the findings summary above](docs/assets/preview.png)
+![ContextCanvas Overview for the synthetic Signal Yard project](docs/assets/cli/overview.png)
 
-*The v0.2 candidate with the built-in synthetic demo. Each column is a file and each row an agent; the readout explains the selected file. More screenshots, including dark mode, phones and a 500-file inventory: [docs/reviews/assets/b2-production](docs/reviews/assets/b2-production).*
+The CLI opens the scanned project in Overview. See the [File Explorer](docs/assets/cli/file-explorer.png) and [Markdown Reader](docs/assets/cli/markdown-reader.png) from the same synthetic project.
 
 ## Why this exists
 
@@ -14,21 +14,48 @@ Switching between coding agents turns a simple project into a collection of Mark
 
 ContextCanvas makes that relationship inspectable, with evidence and explicit uncertainty. It is an independent portfolio prototype, developed with AI assistance; it is not affiliated with any agent vendor.
 
-## Try it
+## Run it locally
 
-1. Open `index.html` in a recent Chromium-based browser. The synthetic sample is already loaded. No install or API key needed.
-2. The demo opens with `src/ui` as the working directory, on a file Codex skips because an override replaces it. **Needs a look** at the top lists the findings.
-3. In the **context spectrum**, each column is a file and each row an agent. Click a column, or use the arrow keys, to move the probe; the readout beside it shows each agent's predicted status, the reason and the rule source. Up and Down change the agent. **Table** shows the same files as a matrix.
-4. The **instruction chain** below shows what the selected agent is predicted to read here, and for Codex how much fits the assumed byte limit.
-5. Open a trusted project folder, or import a CLI snapshot (recommended for dot-directories and symlink exclusion).
-
-For the CLI, Node.js 22+ is required. No package install is needed:
+ContextCanvas requires Node.js 22 or later. To install it from this checkout, build the local npm package and install the tarball. Replace the example paths with your own.
 
 ```sh
-node scan.mjs /path/to/your/project /tmp/contextcanvas-snapshot.json
+cd "/path/to/contextcanvas"
+npm ci --ignore-scripts
+npm pack --pack-destination /tmp
+npm install --global /tmp/contextcanvas-0.1.0.tgz
+
+cd "/path/to/your/project"
+contextcanvas
 ```
 
-Import that JSON via **Import snapshot**. The output must be a new file; the scanner refuses to overwrite an existing one. The snapshot contains document text. Keep it private and do not commit it. The **Export audit** button instead produces a smaller metadata-only report (format: [docs/AUDIT.md](docs/AUDIT.md)); review paths before sharing it.
+On Windows, replace `/tmp` with an existing temporary directory such as PowerShell's `$env:TEMP`. A global install uses npm's configured global prefix. To try the checkout without a global install, run `npm run build` in the checkout, then run `node "/path/to/contextcanvas/cli.mjs"` from your project directory. The package is private while npm publication is pending.
+
+| Command | Behavior |
+| --- | --- |
+| `contextcanvas` | Scan the current directory and open the report with the OS web or HTML-file handler. |
+| `contextcanvas /path/to/project` | Scan a different directory. Quote paths that contain spaces. |
+| `contextcanvas --agent claude` | Open with Claude Code selected. Available values are `codex` (default), `claude`, and `cursor`. |
+| `contextcanvas --no-open` | Generate the report and print its path without launching a browser. |
+| `contextcanvas --output report.html` | Save to a new `.html` or `.htm` file. Relative output paths start from your current directory. |
+| `contextcanvas --help` or `contextcanvas --version` | Print usage or version. |
+
+The report opens on **Overview** with the files your scan discovered and the selected agent's predicted behavior. **File Explorer** provides search, filters and the Markdown Reader. **Advanced analysis** includes the context spectrum, instruction chain, byte budget and findings. Change the agent or working directory in the report to explore a different static scenario. Rerun ContextCanvas after editing files to generate an updated report.
+
+### Privacy and retention
+
+Scanning and report generation happen on your machine. The CLI reads supported text files and never executes them. Each generated report is a standalone HTML file with bundled scripts and styles. It runs offline over `file://`, makes no automatic network requests, and needs no running server. External Markdown and rule source links open only when clicked. Scanned HTML and image descriptions render as text.
+
+Reports contain the scanned file contents. By default ContextCanvas writes to a new private `contextcanvas-*` directory in the OS temporary location, with directory and file permissions of `0700` and `0600` on POSIX. On Windows, access follows the temporary location's ACL. Reports remain on disk when the command exits so the browser can open them. Remove the printed report's temporary directory when you are finished, or let your OS clean it up. Custom output files remain until you remove them. Existing files are never overwritten. Keep reports out of version control and review them before sharing. **Export audit** creates a metadata-only file whose paths may still be sensitive. See the [audit format](docs/AUDIT.md).
+
+### Scan coverage
+
+The scanner recognizes `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md`, supported project skills and Claude/Cursor rules, `docs/**/*.md`, and recognized root documentation such as `README.md`. It includes hidden context directories and skips observed symbolic links and excluded names such as `.git`, `node_modules`, `dist`, `build`, `.venv`, and `vendor`. Ordinary source files are outside the inventory. Each scan is limited to 500 recognized files, 256 KiB per file, and 50,000 directory entries. **Scan details** reports entries skipped due to limits, permissions, and other read failures. An entry-limit warning means some directories were left unvisited.
+
+The report captures one pass over the project. Use a stable directory tree and avoid concurrent edits during scanning. It does not inspect global agent settings, observe agent sessions, or guarantee that the scanned inventory represents everything an agent may read. Automatic opening depends on a desktop handler. Linux typically needs `xdg-open`. If opening fails, use the printed report path.
+
+### Browser demo and JSON snapshots
+
+Open the checkout's `index.html` to try the synthetic demo or to use **Open folder** or **Import snapshot**. To create a compatible local JSON snapshot, run `node scan.mjs /path/to/project /path/to/new-snapshot.json`. The snapshot includes file contents. Browser folder discovery depends on the browser and platform.
 
 ## What it can tell you
 
@@ -61,16 +88,15 @@ Review recognized file sizes by predicted activation status and the largest file
 
 ```mermaid
 flowchart LR
-  A[Folder picker or CLI snapshot] --> B[Recognized artifact inventory]
-  B --> C[Pure static resolver]
-  C --> D[Unified context model]
-  D --> V[Pure view model]
-  V --> E[Spectrum, table and instruction chain]
-  V --> F[Readout with evidence]
-  D --> G[Metadata audit]
+  A[CLI] --> B[Node filesystem scanner]
+  B --> C[Standalone HTML with project data]
+  C --> D[Pure static resolver]
+  D --> E[Interactive Overview, Explorer and analysis]
+  D --> F[Metadata audit]
+  B --> G[Optional JSON snapshot]
 ```
 
-A browser UI and a Node CLI share the same artifact classifier. The resolver is a pure JavaScript function; it needs neither file system access nor a model API. A second pure module, `src/view.mjs`, turns its output into display decisions (order, filters, spectrum window, chain, ruler) without ever deciding a status.
+The CLI and legacy snapshot command share one Node scanner. The scanner, browser import and resolver share the artifact classifier. The resolver is pure JavaScript. The browser builds the Overview, Explorer and advanced analysis from its output using the display functions in `src/view.mjs`.
 
 The File Explorer shows each file’s expected use and the reason for the selected agent. Use search and filters to narrow the list, or use the arrow keys to move through it and Enter to open a file. On smaller screens, the **Files** button returns from the document to the list.
 
@@ -88,9 +114,7 @@ For the product direction and first-user validation, see [product goals](docs/PR
 
 ## Scope and next steps
 
-This is a v0.2 release candidate, a useful read-only prototype, not a fully compatible agent runtime. It does not evaluate global settings, project-specific plugin overrides, exact context byte limits, arbitrary YAML, all Markdown imports, permissions, semantic conflicts or actual session reads. Browser folder selection depends on browser/platform behavior, including hidden files and symlinks. Use the CLI for a trusted, stable project tree if that matters. The CLI skips observed symlinks but is not a hardened scanner for concurrently modified hostile trees. No file content is sent to a service; clicking an official source link opens its external website. No persistent storage or automatic edits.
-
-Next: test against real project fixtures, improve structured import parsing, add a reviewed edit diff, then evaluate runtime evidence from agent hooks. Avoid adding graph libraries, models or databases until there is a specific need.
+ContextCanvas models documented agent rules for a selected project and working directory. Agent versions, global settings, trust decisions, plugins and runtime behavior can affect what reaches a session. The current model handles a bounded set of Markdown imports and simple front matter. It does not evaluate arbitrary YAML, semantic conflicts or effective permissions in an agent session.
 
 ## Inspiration and dependencies
 
@@ -109,8 +133,9 @@ npm ci --ignore-scripts
 npm run build
 python test/browser-smoke.py
 python test/browser-production.py
+python test/browser-cli.py
 ```
 
-The smoke test walks through every feature on the demo and small fixtures. The production test imports synthetic 100- and 500-file monorepos (`test/synthetic_inventory.py`) by snapshot and by folder, and checks readability, phones, empty states, downloads, hostile names, fallback fonts, dark mode, reduced motion and contrast. It prints analysis, render and probe timings; set `CONTEXTCANVAS_PERF_OUT=file.json` to keep them.
+The smoke test walks through the demo and small fixtures. The CLI browser suite generates reports from synthetic projects, verifies them offline over `file://`, and checks Markdown safety and zero automatic network requests. Set `CONTEXTCANVAS_CLI_SCREENSHOTS` to a directory to capture the Overview, File Explorer and Markdown Reader. The production test imports synthetic 100- and 500-file monorepos (`test/synthetic_inventory.py`) by snapshot and by folder, and checks readability, phones, empty states, downloads, hostile names, fallback fonts, dark mode, reduced motion and contrast. It prints analysis, render and probe timings; set `CONTEXTCANVAS_PERF_OUT=file.json` to keep them.
 
 On Linux CI install system dependencies with `python -m playwright install --with-deps chromium`. If a controlled browser environment blocks `file://`, set `CONTEXTCANVAS_TEST_SET_CONTENT=1` to exercise the generated HTML via Playwright instead; that fallback does not verify local navigation. Optional `CHROMIUM_PATH` overrides the executable. The app itself does not require Python or Playwright.
