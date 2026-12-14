@@ -180,7 +180,7 @@ function buildControls() {
   $('agents').insertAdjacentHTML('beforeend', AGENTS.map(agent => `<label class="agent" data-agent="${esc(agent)}">`
     + `<input type="radio" name="agent" value="${esc(agent)}"><span class="ring" aria-hidden="true"></span>`
     + `<span class="name">${esc(agent)}</span><span class="load"></span></label>`).join(''));
-  $('agent-switch').insertAdjacentHTML('beforeend', AGENTS.map(agent => `<label><input type="radio" name="agent-phone" value="${esc(agent)}">${esc(SHORT_AGENT[agent])}</label>`).join(''));
+  $('agent-options').innerHTML = AGENTS.map(agent => `<label><input type="radio" name="agent-phone" value="${esc(agent)}" aria-label="${esc(explorerAgent(agent))}">${esc(SHORT_AGENT[agent])}</label>`).join('');
   $('legend').innerHTML = STATUSES.map(s => `<div><dt>${glyphIcon(s)}${esc(s)}</dt><dd>${esc(STATUS_HELP[s])}</dd></div>`).join('');
   $('key-note').innerHTML = flagIcon() + 'A red flag above a column marks a file named by a finding.';
 }

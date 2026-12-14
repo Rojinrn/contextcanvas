@@ -13,47 +13,52 @@
 <body>
 <a class="skip-link" href="#workspace-nav">Skip to workspace navigation</a>
 
-<header class="bar">
-  <h1 class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#mark"/></svg>ContextCanvas</h1>
-  <p class="source"><span class="source-name" id="project"></span><span id="scan-note"></span></p>
-  <div class="actions">
-    <button class="button" id="demo" type="button">Demo</button>
-    <label class="button file-button">Import snapshot<input id="snapshot" type="file" accept=".json,application/json"></label>
-    <label class="button file-button primary">Open folder<input id="folder" type="file" webkitdirectory multiple></label>
-    <button class="button" id="export" type="button">Export audit</button>
+<header class="workspace-header">
+  <div class="bar">
+    <div class="workspace-identity">
+      <h1 class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#mark"/></svg>ContextCanvas</h1>
+      <p class="source"><span class="source-name" id="project"></span><span id="scan-note"></span></p>
+    </div>
+    <div class="actions">
+      <label class="button file-button primary"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-folder"/></svg>Open folder<input id="folder" type="file" webkitdirectory multiple></label>
+      <label class="button file-button"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-upload"/></svg>Import snapshot<input id="snapshot" type="file" accept=".json,application/json"></label>
+      <button class="button quiet-action" id="demo" type="button">Demo</button>
+      <button class="button quiet-action" id="export" type="button"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-download"/></svg>Export audit</button>
+    </div>
   </div>
+  <div class="session">
+    <div class="field-inline">
+      <label for="scope">Working directory</label>
+      <input id="scope" list="scope-dirs" placeholder="project root" autocomplete="off" spellcheck="false">
+      <datalist id="scope-dirs"></datalist>
+    </div>
+    <div class="field-inline">
+      <label for="claude-mode">Claude instruction mode</label>
+      <select id="claude-mode">
+        <option value="fallback">Default (fallback)</option>
+        <option value="both">Both files</option>
+        <option value="claude">CLAUDE.md only</option>
+      </select>
+    </div>
+    <p class="premise"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-info"/></svg><span><strong>Static predictions</strong> Based on documented loading rules.</span></p>
+  </div>
+  <p class="error" id="error" role="alert"></p>
 </header>
 
-<div class="session">
-  <div class="field-inline">
-    <label for="scope">Working directory</label>
-    <input id="scope" list="scope-dirs" placeholder="project root" autocomplete="off" spellcheck="false">
-    <datalist id="scope-dirs"></datalist>
-  </div>
-  <div class="field-inline">
-    <label for="claude-mode">Claude instruction mode</label>
-    <select id="claude-mode">
-      <option value="fallback">Default (fallback)</option>
-      <option value="both">Both files</option>
-      <option value="claude">CLAUDE.md only</option>
-    </select>
-  </div>
-  <p class="premise"><strong>Prediction, not observation.</strong> Readings apply documented loading rules to these files. Nothing here was recorded from an agent session.</p>
+<div class="workspace-toolbar">
+  <nav class="workspace-nav" id="workspace-nav" tabindex="-1" aria-label="Workspace view">
+    <button type="button" data-view="overview" aria-pressed="true">Overview</button>
+    <button type="button" data-view="explorer" aria-pressed="false">File explorer</button>
+    <button type="button" data-view="spectrum" aria-pressed="false">Advanced analysis</button>
+  </nav>
+  <fieldset class="agent-switch" id="agent-switch">
+    <legend class="visually-hidden">Agent</legend>
+    <span class="agent-caption" aria-hidden="true"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-bot"/></svg>Agent</span>
+    <div class="agent-options" id="agent-options"></div>
+  </fieldset>
 </div>
 
-<p class="error" id="error" role="alert"></p>
-
-<nav class="workspace-nav" id="workspace-nav" tabindex="-1" aria-label="Workspace view">
-  <button type="button" data-view="overview" aria-pressed="true">Overview</button>
-  <button type="button" data-view="explorer" aria-pressed="false">File explorer</button>
-  <button type="button" data-view="spectrum" aria-pressed="false">Advanced analysis</button>
-</nav>
-
 <section class="attention" id="attention" aria-labelledby="attention-title" data-region></section>
-
-<fieldset class="agent-switch" id="agent-switch">
-  <legend class="visually-hidden">Agent</legend>
-</fieldset>
 
 <main class="clarity sheet" id="clarity" aria-labelledby="clarity-title" data-region></main>
 <main class="bench" id="bench" hidden>
@@ -168,7 +173,17 @@
 
 <svg width="0" height="0" class="defs" aria-hidden="true">
   <defs>
-    <!-- Explorer icons from Lucide 1.91.0. See THIRD_PARTY_NOTICES.txt. -->
+    <!-- Interface icons from Lucide 1.91.0. See THIRD_PARTY_NOTICES.txt. -->
+    <symbol id="icon-download" viewBox="0 0 24 24">
+      <path d="M12 15V3" />
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <path d="m7 10 5 5 5-5" />
+    </symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24">
+      <path d="M12 3v12" />
+      <path d="m17 8-5-5-5 5" />
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    </symbol>
     <symbol id="icon-book-open" viewBox="0 0 24 24">
       <path d="M12 5v16" />
       <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />

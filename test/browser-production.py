@@ -413,6 +413,8 @@ CONTRAST_PAIRS = [
     ('--activation-green', '--sheet', 4.5), ('--activation-green', '--brand-soft', 4.5),
     ('--activation-amber', '--sheet', 4.5), ('--activation-amber', '--brand-soft', 4.5),
     ('--brand-accent', '--sheet', 4.5), ('--brand-accent', '--brand-soft', 4.5),
+    ('--workspace-primary-ink', '--workspace-primary', 4.5),
+    ('--workspace-primary-ink', '--workspace-primary-hover', 4.5),
     ('--ink-2', '--brand-soft', 4.5),
     ('--alert', '--sheet', 4.5), ('--alert', '--alert-wash/--sheet', 4.5),             # finding text, missing import chip
     ('--ink', '--alert-wash/--body', 4.5),                                               # error message

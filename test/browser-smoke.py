@@ -507,6 +507,40 @@ def scenario_markdown_reader(page):
     page.locator('#demo').click()
 
 
+def scenario_workspace_header(page):
+    """The same controls reflow and stay keyboard-operable in the compact layout."""
+    page.set_viewport_size({'width': 1920, 'height': 850})
+    page.locator('[data-view="explorer"]').click()
+    agent(page, 'Codex')
+    nav = page.locator('#workspace-nav')
+    switch = page.locator('#agent-switch')
+    expect(nav.get_by_role('button', name='File explorer')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('.premise')).to_contain_text('Static predictions')
+    navigation = nav.bounding_box()
+    agents = switch.bounding_box()
+    files = page.locator('.instrument').bounding_box()
+    assert abs(navigation['x'] - files['x']) <= 1
+    assert abs(navigation['y'] + navigation['height'] / 2 - agents['y'] - agents['height'] / 2) <= 1
+
+    switch.get_by_role('radio', name='Codex').focus()
+    page.keyboard.press('ArrowRight')
+    expect(switch.get_by_role('radio', name='Claude Code')).to_be_focused()
+    expect(switch.get_by_role('radio', name='Claude Code')).to_be_checked()
+    expect(page.locator('#spectrum-title')).to_have_text('How Claude Code uses your files')
+
+    for width in (1024, 820, 390, 320):
+        page.set_viewport_size({'width': width, 'height': 820})
+        for selector in ('#folder', '#snapshot', '#demo', '#export', '#scope', '#claude-mode', '#workspace-nav', '#agent-switch'):
+            expect(page.locator(selector)).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+
+    page.evaluate("window.scrollBy(0, document.getElementById('agent-switch').getBoundingClientRect().top + 80)")
+    expect(switch).to_be_in_viewport(ratio=1)
+    assert abs(switch.bounding_box()['y']) <= 1
+    page.set_viewport_size({'width': 1440, 'height': 1000})
+    page.evaluate('window.scrollTo(0, 0)')
+
+
 def scenario_no_url_state(page):
     """Nothing about the project is written to the address bar."""
     assert page.evaluate('location.search + location.hash') == ''
@@ -535,13 +569,14 @@ def main():
         scenario_mobile(page)
         scenario_explorer_activation(page)
         scenario_markdown_reader(page)
+        scenario_workspace_header(page)
         scenario_no_url_state(page)
 
         # Checked across every scenario above.
         assert not errors, errors
         assert not [x for x in requests if x.startswith(('http://', 'https://'))], requests
         browser.close()
-    print('PASS: CLI hidden files and symlink exclusion; browser demo first view, agent lens, evidence, import chain, Explorer file list, search, scope, snapshot, escaped content, audit download, folder picker, reset, duplicate findings, doctor draft, budget and zero limit, status legend, keyboard listbox and focus, phone readout and touch targets, Markdown tables and code, Preview/Raw keyboard and pointer, safe offline links, responsive reader, Explorer statuses and explanations, no URL state, no network requests throughout, mobile width')
+    print('PASS: CLI hidden files and symlink exclusion; browser demo first view, agent lens, evidence, import chain, Explorer file list, search, scope, snapshot, escaped content, audit download, folder picker, reset, duplicate findings, doctor draft, budget and zero limit, status legend, keyboard listbox and focus, phone readout and touch targets, Markdown tables and code, Preview/Raw keyboard and pointer, safe offline links, responsive reader, Explorer statuses and explanations, responsive workspace header, keyboard agent selection and sticky phone controls, no URL state or network requests')
 
 
 if __name__ == '__main__':
