@@ -128,6 +128,10 @@ For the product direction and first-user validation, see [product goals](docs/PR
 
 ContextCanvas models documented agent rules for a selected project and working directory. Agent versions, global settings, trust decisions, plugins and runtime behavior can affect what reaches a session. The current model handles a bounded set of Markdown imports and simple front matter. It does not evaluate arbitrary YAML, semantic conflicts or effective permissions in an agent session.
 
+## License
+
+ContextCanvas is licensed under the [MIT License](LICENSE). Bundled third-party components retain their own license notices.
+
 ## Inspiration and dependencies
 
 [Archify](https://github.com/tt-a1i/archify) inspired the emphasis on source-backed visualization. No Archify code, assets or runtime are included. Project name is provisional; trademark and package-name availability have not been checked.
