@@ -698,7 +698,7 @@ body { background: radial-gradient(ellipse at 50% 0, var(--brand-glow), transpar
 .explorer-note .explorer-icon { width: 13px; height: 13px; }
 .bench[data-workspace-mode="explorer"] .filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 38%);
+  grid-template-columns: minmax(0, 1fr) clamp(112px, 38%, 140px);
   gap: 8px 6px;
   padding: 0 4px;
   margin-bottom: 12px;
@@ -732,6 +732,7 @@ body { background: radial-gradient(ellipse at 50% 0, var(--brand-glow), transpar
   border-color: var(--control);
   border-radius: 7px;
 }
+.bench[data-workspace-mode="explorer"] .filters select { padding-inline: 9px 5px; }
 .bench[data-workspace-mode="explorer"] .filter-search { position: relative; min-width: 0; }
 .bench[data-workspace-mode="explorer"] .filter-search .explorer-icon {
   display: block;
@@ -1130,7 +1131,7 @@ body { background: radial-gradient(ellipse at 50% 0, var(--brand-glow), transpar
         <label class="visually-hidden" for="category">Kind</label>
         <select id="category">
           <option value="All">All kinds</option>
-          <option value="Instructions">Project Instructions</option>
+          <option value="Instructions">Instructions</option>
           <option value="Skill">Skills</option>
           <option>Knowledge</option>
         </select>
