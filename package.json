@@ -27,6 +27,7 @@
   "exports": "./scanner.mjs",
   "files": [
     "cli.mjs",
+    "contracts.mjs",
     "scanner.mjs",
     "scan.mjs",
     "report.mjs",

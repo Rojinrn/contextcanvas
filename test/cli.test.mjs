@@ -211,7 +211,7 @@ test('packed npm bin runs outside the checkout with no installed runtime depende
     {cwd, encoding: 'utf8', stdio: 'pipe'});
   const [pack] = JSON.parse(npmRun(['pack', '--ignore-scripts', '--json', '--pack-destination', dir], repository));
   const paths = pack.files.map(entry => entry.path);
-  for (const path of ['cli.mjs', 'scanner.mjs', 'src/core.mjs', 'report.mjs', 'open-browser.mjs', 'index.html', 'THIRD_PARTY_NOTICES.txt']) {
+  for (const path of ['cli.mjs', 'contracts.mjs', 'scanner.mjs', 'src/core.mjs', 'report.mjs', 'open-browser.mjs', 'index.html', 'THIRD_PARTY_NOTICES.txt']) {
     assert.ok(paths.includes(path), path + ' is missing from the package');
   }
   assert.ok(paths.every(path => !path.startsWith('test/') && !path.includes('.snapshot.')));
@@ -228,4 +228,10 @@ test('packed npm bin runs outside the checkout with no installed runtime depende
   const packed = await loadReport(output);
   assert.equal(packed.project.project, 'Unrelated project 東京');
   assert.equal(packed.project.files[0].text, '# Packed fixture');
+  const contract = await create(project, 'contract.json', JSON.stringify({schema: 1, checks: [{agent: 'codex', cwd: '.', path: 'AGENTS.md', expect: 'Fits'}]}));
+  const checkArgs = ['--check', contract];
+  const checked = process.platform === 'win32'
+    ? npmRun(['exec', '--prefix', install, '--offline', '--', 'contextcanvas', ...checkArgs, project], project)
+    : execFileSync(installedBin, checkArgs, {cwd: project, encoding: 'utf8'});
+  assert.match(checked, /1 passed, 0 failed/);
 });
