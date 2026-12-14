@@ -1,1 +1,1 @@
-{"name":"contextcanvas","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test","build":"node build.mjs","scan":"node scan.mjs"},"engines":{"node":">=22"}}
+{"name":"contextcanvas","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test","build":"node build.mjs","scan":"node scan.mjs"},"engines":{"node":">=22"},"author":{"name":"Rojin Nokar","url":"https://github.com/Rojinrn"},"license":"MIT"}

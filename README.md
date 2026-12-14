@@ -10,7 +10,7 @@ A local-first, read-only inspector for project instructions, agent skills, rules
 
 Switching between coding agents turns a simple project into a collection of Markdown files, nested instructions, skills and tool-specific rules. A normal file tree shows where files live, but not how each agent is expected to discover them.
 
-ContextCanvas makes that relationship inspectable, with evidence and explicit uncertainty. It is an independent portfolio prototype, developed with AI assistance; it is not affiliated with any agent vendor.
+ContextCanvas makes that relationship inspectable, with evidence and explicit uncertainty. Created by [Rojin Nokar](https://github.com/Rojinrn), it is an independent portfolio prototype developed with AI assistance and is not affiliated with any agent vendor.
 
 ## Try it
 
@@ -63,6 +63,10 @@ See [architecture and decisions](docs/ARCHITECTURE.md), [rule sources and limits
 This is v0.1, a useful read-only prototype, not a fully compatible agent runtime. It does not evaluate global settings, project-specific plugin overrides, exact context byte limits, arbitrary YAML, all Markdown imports, permissions, semantic conflicts or actual session reads. Browser folder selection depends on browser/platform behavior, including hidden files and symlinks. Use the CLI for a trusted, stable project tree if that matters. The CLI skips observed symlinks but is not a hardened scanner for concurrently modified hostile trees. No file content is sent to a service; clicking an official source link opens its external website. No persistent storage or automatic edits.
 
 Next: test against real project fixtures, improve structured import parsing, add a reviewed edit diff, then evaluate runtime evidence from agent hooks. Avoid adding graph libraries, models or databases until there is a specific need.
+
+## License
+
+ContextCanvas is licensed under the [MIT License](LICENSE).
 
 ## Inspiration and dependencies
 
