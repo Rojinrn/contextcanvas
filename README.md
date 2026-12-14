@@ -24,7 +24,7 @@ The CLI opens the scanned project in Overview. See the [File Explorer](docs/asse
 
 Switching between coding agents turns a simple project into a collection of Markdown files, nested instructions, skills and tool-specific rules. A normal file tree shows where files live, but not how each agent is expected to discover them.
 
-ContextCanvas makes that relationship inspectable, with evidence and explicit uncertainty. It is an independent portfolio prototype, developed with AI assistance; it is not affiliated with any agent vendor.
+ContextCanvas makes that relationship inspectable, with evidence and explicit uncertainty. Created by [Rojin Nokar](https://github.com/Rojinrn), it is an independent portfolio prototype developed with AI assistance and is not affiliated with any agent vendor.
 
 ## Run it locally
 

@@ -49,5 +49,9 @@
     "highlight.js": "11.12.0",
     "markdown-it": "15.0.3"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "author": {
+    "name": "Rojin Nokar",
+    "url": "https://github.com/Rojinrn"
+  }
 }
