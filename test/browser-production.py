@@ -303,6 +303,10 @@ def scenario_empty_and_zero(browser):
     results['starter drafts'] = names
     assert names, 'no starter draft offered for an empty project'
     check_no_overflow(page, 'empty')
+    page.locator('[data-view="explorer"]').click()
+    expect(page.locator('#empty-state')).to_be_visible()
+    expect(page.locator('#inspector-name')).to_have_text('No file open')
+    expect(page.locator('#explorer-results')).to_be_hidden()
     clean_exit(page)
 
 
@@ -350,7 +354,7 @@ def scenario_hostile(browser):
         page.keyboard.press('ArrowRight')
     for agent in ('Claude Code', 'Cursor rules'):
         page.locator(f'#agents input[value="{agent}"]').check()
-    page.locator('[data-view="table"]').click()
+    page.locator('[data-view="explorer"]').click()
     page.locator('[data-view="spectrum"]').click()
     injected = page.evaluate('''() => ({
         scripts: document.scripts.length,
@@ -406,6 +410,10 @@ CONTRAST_PAIRS = [
     ('--ink', '--sheet', 4.5), ('--ink-2', '--sheet', 4.5), ('--ink-3', '--sheet', 4.5),
     ('--ink-2', '--probe-wash/--sheet', 4.5), ('--ink-3', '--probe-wash/--sheet', 4.5),  # selected verdict, current table row
     ('--probe', '--sheet', 4.5),                                                         # current bracket and file label
+    ('--activation-green', '--sheet', 4.5), ('--activation-green', '--brand-soft', 4.5),
+    ('--activation-amber', '--sheet', 4.5), ('--activation-amber', '--brand-soft', 4.5),
+    ('--brand-accent', '--sheet', 4.5), ('--brand-accent', '--brand-soft', 4.5),
+    ('--ink-2', '--brand-soft', 4.5),
     ('--alert', '--sheet', 4.5), ('--alert', '--alert-wash/--sheet', 4.5),             # finding text, missing import chip
     ('--ink', '--alert-wash/--body', 4.5),                                               # error message
     ('--probe-line', '--sheet', 3), ('--potential', '--sheet', 3), ('--control', '--sheet', 3), ('--alert', '--body', 3),
@@ -519,19 +527,32 @@ def scenario_clarity(browser):
     expect(page.locator('#clarity [data-kind="Knowledge"]')).to_contain_text('Knowledge')
     expect(page.locator('#bench')).to_be_hidden()
     page.locator('#clarity [data-kind="Skill"]').click()
-    expect(page.locator('#matrix tr')).to_have_count(40)
-    expect(page.locator('#table-wrap thead th')).to_have_count(2)
+    expect(page.locator('#explorer-list .explorer-file')).to_have_count(40)
     expect(page.locator('#chain')).to_be_hidden()
-    expect(page.locator('#matrix .explorer-name').first).to_have_text('skill-00')
-    expect(page.locator('#matrix .explorer-description').first).to_have_text('Synthetic procedure 0')
-    page.locator('#matrix [data-path=".agents/skills/skill-00/SKILL.md"]').click()
+    expect(page.locator('#explorer-list .explorer-name').first).to_have_text('skill-00')
+    page.locator('#explorer-list [data-path=".agents/skills/skill-00/SKILL.md"]').click()
     expect(page.locator('#inspector-name')).to_have_text('skill-00')
+    expect(page.locator('#inspector .reader-skill-description')).to_have_text('Synthetic procedure 0')
     page.locator('[data-view="overview"]').click()
     page.locator('#agent-switch input[value="Claude Code"]').check()
     expect(page.locator('#clarity [data-filter="on-demand"] .stat-value')).to_have_text('0')
     page.locator('#agent-switch input[value="Codex"]').check()
     page.locator('#clarity [data-filter="on-demand"]').click()
-    expect(page.locator('#matrix tr')).to_have_count(40)
+    expect(page.locator('#explorer-list .explorer-file')).to_have_count(40)
+    page.locator('#category').select_option('All')
+    page.locator('#filters input[value="all"]').check()
+    items = page.locator('#explorer-list .explorer-file')
+    expect(items).to_have_count(101)
+    expect(page.locator('#explorer-count')).to_have_text('101 files')
+    items.first.focus()
+    page.keyboard.press('End')
+    expect(items.last).to_be_focused()
+    page.keyboard.press('Space')
+    expect(page.locator('#inspector-name')).to_have_text('reference-60.md')
+    expect(page.locator('#explorer-list [tabindex="0"]')).to_have_count(1)
+    page.locator('#search').fill('reference-60')
+    expect(items).to_have_count(1)
+    page.locator('#search').fill('')
     page.locator('[data-view="spectrum"]').click()
     expect(page.locator('#options .option').first).to_be_visible()
     page.locator('[data-view="overview"]').click()
@@ -539,10 +560,20 @@ def scenario_clarity(browser):
     expect(page.locator('#clarity')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.locator('#clarity [data-kind="Skill"]').click()
-    page.locator('#list .row[data-path=".agents/skills/skill-00/SKILL.md"]').click()
+    row = page.locator('#explorer-list [data-path=".agents/skills/skill-00/SKILL.md"]')
+    expect(row.locator('.activation-status')).to_have_text('Available on demand')
+    row.click()
     expect(page.locator('#inspector-name')).to_have_text('skill-00')
-    expect(page.locator('#list .row[data-path=".agents/skills/skill-00/SKILL.md"] .phone-status')).to_have_text('On demand')
-    assert page.evaluate('document.activeElement.id') == 'inspector-name'
+    expect(page.locator('#inspector .activation-status')).to_have_text('Available on demand')
+    expect(row).to_be_hidden()
+    expect(page.locator('#inspector-name')).to_be_focused()
+    page.get_by_role('button', name='Files', exact=True).click()
+    expect(row).to_be_focused()
+    expect(row).to_have_attribute('aria-current', 'true')
+    expect(page.locator('#inspector')).to_be_hidden()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.set_viewport_size({'width': 320, 'height': 820})
+    expect(row.locator('.explorer-reason')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     clean_exit(page)
 
@@ -564,7 +595,7 @@ def main():
         browser.close()
     if os.environ.get('CONTEXTCANVAS_PERF_OUT'):
         Path(os.environ['CONTEXTCANVAS_PERF_OUT']).write_text(json.dumps(results, indent=2))
-    print('PASS: clarity-first 101-file regression, 11/100/500-file spectrum, timings, keyboard paging, search, filters, deep scope, budget, overflow 320-1440, folder import, Claude modes, phone at 500, empty and zero limit, starter drafts, audit privacy, hostile names and content, fallback fonts, dark mode, reduced motion, contrast, folder and CLI byte consistency, untrusted snapshot sizes; no errors, dialogs, network requests or URL changes')
+    print('PASS: responsive 101-file Explorer and Overview regression, 11/100/500-file spectrum, timings, keyboard paging, search, filters, deep scope, budget, overflow 320-1440, folder import, Claude modes, phone at 500, empty and zero limit, starter drafts, audit privacy, hostile names and content, fallback fonts, dark mode, reduced motion, contrast, folder and CLI byte consistency, untrusted snapshot sizes; no errors, dialogs, network requests or URL changes')
 
 
 if __name__ == '__main__':

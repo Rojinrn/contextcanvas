@@ -110,12 +110,12 @@ def scenario_agent_lens_and_relationships(page):
     expect(tree.locator('.chip.missing')).to_contain_text('docs/missing.md')
 
 
-def scenario_table_search_and_scope(page):
-    page.locator('[data-view="table"]').click()
-    assert page.locator('#matrix tr').count() == 11
+def scenario_explorer_search_and_scope(page):
+    page.locator('[data-view="explorer"]').click()
+    assert page.locator('#explorer-list .explorer-file').count() == 11
     expect(page.locator('#agent-switch')).to_be_visible()
     page.locator('#search').fill('architecture')
-    assert page.locator('#matrix tr').count() == 1
+    assert page.locator('#explorer-list .explorer-file').count() == 1
     page.locator('#search').fill('')
     set_scope(page, 'src/ui')
     agent(page, 'Codex')
@@ -232,7 +232,7 @@ def scenario_codex_budget(page):
 
 
 def scenario_status_legend(page):
-    """Status meanings are shown once in a legend and stay consistent in the readout and table."""
+    """Status meanings are shown once in a legend and stay consistent in the readout and explorer."""
     legend = page.locator('#legend dt')
     expect(legend).to_have_count(6)
     assert legend.all_inner_texts() == ['Expected', 'Conditional', 'On demand', 'Not auto-loaded', 'Skipped', 'Unknown']
@@ -246,9 +246,11 @@ def scenario_status_legend(page):
     # Skills keep On demand.
     probe(page, '.agents/skills/release/SKILL.md')
     expect(page.locator('#inspector .status-help')).to_have_text(page.locator('#legend dt:has-text("On demand") + dd').inner_text())
-    # Table cells use the same status words.
-    page.locator('[data-view="table"]').click()
-    expect(page.locator('#matrix tr:has([data-path="docs/product.md"]) td').first).to_have_text('Not auto-loaded')
+    # The explorer presents the same modeled result in plain language.
+    page.locator('[data-view="explorer"]').click()
+    item = page.locator('#explorer-list [data-path="docs/product.md"]')
+    expect(item.locator('.activation-status')).to_have_text('Not automatically loaded')
+    expect(page.locator('#legend')).to_be_hidden()
     page.locator('[data-view="spectrum"]').click()
     page.locator('#demo').click()
 
@@ -276,11 +278,23 @@ def scenario_keyboard_focus(page):
     page.keyboard.press('End')
     page.keyboard.press('Enter')
     assert focused() == 'inspector-name', focused()
-    page.locator('[data-view="table"]').click()
-    page.locator('#matrix [data-path="README.md"]').focus()
+    page.locator('[data-view="explorer"]').click()
+    items = page.locator('#explorer-list .explorer-file')
+    current = page.locator('#explorer-list [aria-current="true"]')
+    original = current.get_attribute('data-path')
+    current.focus()
+    page.keyboard.press('Home')
+    expect(items.first).to_be_focused()
+    expect(current).to_have_attribute('data-path', original)
+    page.keyboard.press('ArrowDown')
+    expect(items.nth(1)).to_be_focused()
+    page.keyboard.press('ArrowDown')
+    assert focused() == 'README.md', focused()
     page.keyboard.press('Enter')
     assert focused() == 'README.md', focused()
     expect(readout_name(page)).to_have_text('README.md')
+    expect(current).to_have_attribute('data-path', 'README.md')
+    expect(page.locator('#explorer-list [tabindex="0"]')).to_have_count(1)
     page.locator('[data-view="spectrum"]').click()
     page.locator('#demo').click()
 
@@ -311,6 +325,91 @@ def scenario_mobile(page):
     expect(page.locator('#options .option').first).to_be_visible()
 
 
+def scenario_explorer_activation(page):
+    hostile_name = 'docs/"><img src=x onerror=alert(1)>.md'
+    hostile_reason = '<svg onload=alert(1)>'
+    files = [
+        {'path': 'AGENTS.md', 'text': '# Team notes'},
+        {'path': 'CLAUDE.md', 'text': '@docs/guide.md'},
+        {'path': 'src/ui/AGENTS.md', 'text': '# UI instructions'},
+        {'path': 'src/ui/AGENTS.override.md', 'text': '# Priority instructions'},
+        {'path': 'services/AGENTS.md', 'text': '# Service instructions'},
+        {'path': 'services/AGENTS.override.md', 'text': ' '},
+        {'path': '.agents/skills/release/SKILL.md', 'text': '---\nname: release\ndescription: Check the release.\n---'},
+        {'path': '.claude/rules/paths.md', 'text': '---\n"paths": src/**\n---'},
+        {'path': '.cursor/rules/UI.mdc', 'text': '---\ndescription: ' + hostile_reason + '\n---\nGuide'},
+        {'path': 'docs/guide.md', 'text': '# Guide'},
+        {'path': hostile_name, 'text': '# Safe title'},
+    ]
+    snapshot = write_snapshot('explorer.json', 'Explorer fixture', files)
+    page.locator('#snapshot').set_input_files(str(snapshot))
+    page.locator('[data-view="explorer"]').click()
+    agent(page, 'Codex')
+    set_scope(page, 'src/ui')
+    heading = page.locator('#spectrum-title')
+    expect(heading).to_have_text('How Codex uses your files')
+    expect(page.locator('.explorer-note')).to_contain_text('Static estimates')
+    items = page.locator('#explorer-list')
+    expect(items.get_by_role('button')).to_have_count(len(files))
+
+    def row(path):
+        return items.locator(f'[data-path={json.dumps(path, ensure_ascii=False)}]')
+
+    def activation(path, label, icon, reason):
+        status = row(path).locator('.activation-status')
+        expect(status).to_have_text(label)
+        expect(status.locator('use')).to_have_attribute('href', '#icon-' + icon)
+        expect(row(path).locator('.explorer-reason')).to_contain_text(reason)
+
+    activation('AGENTS.md', 'Expected to load', 'circle-check', 'current directory chain')
+    activation('services/AGENTS.md', 'Depends on conditions', 'git-branch', 'outside Codex')
+    activation('CLAUDE.md', 'Not automatically loaded', 'circle-minus', 'intended for Claude Code')
+    activation('.agents/skills/release/SKILL.md', 'Available on demand', 'zap', 'activated when relevant')
+    activation('src/ui/AGENTS.md', 'Overridden', 'skip-forward', 'takes priority in this directory')
+    expect(row('AGENTS.md')).to_have_accessible_name('AGENTS.md Project root')
+    expect(row('src/ui/AGENTS.md')).to_have_accessible_name('AGENTS.md src/ui')
+    expect(row('docs/guide.md').locator('.explorer-path')).to_have_count(0)
+    row('src/ui/AGENTS.md').click()
+    expect(row('src/ui/AGENTS.md')).to_have_attribute('aria-current', 'true')
+    expect(page.locator('#inspector .reader-activation')).to_contain_text('Overridden')
+    analysis = page.locator('#inspector .reader-analysis')
+    expect(analysis.locator('.reason').first).to_be_hidden()
+    analysis.locator('summary').first.click()
+    expect(analysis.locator('.reason').first).to_contain_text('exists here and takes precedence')
+    expect(analysis.locator('.reason').first).to_be_visible()
+
+    set_scope(page, 'services')
+    activation('services/AGENTS.override.md', 'Empty file', 'skip-forward', 'empty override still takes priority')
+    activation('src/ui/AGENTS.md', 'Depends on conditions', 'git-branch', 'outside Codex')
+    agent(page, 'Claude Code')
+    expect(heading).to_have_text('How Claude Code uses your files')
+    activation('.claude/rules/paths.md', 'Uncertain', 'circle-question-mark', 'path scope unclear')
+    activation('docs/guide.md', 'Expected to load', 'circle-check', 'Imported by CLAUDE.md')
+
+    page.locator('#filters input[value="loaded"]').check()
+    expect(items.get_by_role('button')).to_have_count(2)
+    page.locator('#search').fill('Guide')
+    expect(items.get_by_role('button')).to_have_count(1)
+    page.locator('#search').fill('missing')
+    expect(page.locator('#no-match')).to_be_visible()
+    page.locator('#no-match').get_by_role('button', name='Show all files').click()
+    expect(items.get_by_role('button')).to_have_count(len(files))
+
+    agent(page, 'Cursor rules')
+    expect(heading).to_have_text('How Cursor uses your files')
+    activation('.cursor/rules/UI.mdc', 'Uncertain', 'circle-question-mark', hostile_reason)
+    row('.cursor/rules/UI.mdc').click()
+    expect(page.locator('#inspector .reader-reason')).to_contain_text(hostile_reason)
+    expect(row(hostile_name).locator('.explorer-name')).to_have_text(hostile_name.removeprefix('docs/'))
+    expect(page.locator('#bench img, #bench [onload], #bench [onerror]')).to_have_count(0)
+    page.emulate_media(color_scheme='dark')
+    expect(items).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.emulate_media(color_scheme='light')
+    page.locator('[data-view="spectrum"]').click()
+    page.locator('#demo').click()
+
+
 def scenario_markdown_reader(page):
     source = "\r\n".join([
         "", "# Local reader", "", "> A local document.", "", "## Details", "",
@@ -333,8 +432,8 @@ def scenario_markdown_reader(page):
         {'path': '.cursor/rules/blank.mdc', 'text': ''},
     ])
     page.locator('#snapshot').set_input_files(str(snapshot))
-    page.locator('[data-view="table"]').click()
-    page.locator('#matrix [data-path="docs/reader.md"]').click()
+    page.locator('[data-view="explorer"]').click()
+    page.locator('#explorer-list [data-path="docs/reader.md"]').click()
     tablist = page.get_by_role('tablist', name='File content')
     preview = tablist.get_by_role('tab', name='Preview')
     raw = tablist.get_by_role('tab', name='Raw')
@@ -378,22 +477,24 @@ def scenario_markdown_reader(page):
     expect(panel.get_by_role('heading', name='Linked heading')).to_be_focused()
     assert page.evaluate('location.hash') == ''
 
-    page.locator('#matrix [data-path=".cursor/rules/blank.mdc"]').click()
+    page.locator('#explorer-list [data-path=".cursor/rules/blank.mdc"]').click()
     expect(panel).to_contain_text('This file is empty.')
     raw.click()
     assert page.locator('#reader-source').text_content() == ''
-    page.locator('#matrix [data-path="docs/reader.md"]').click()
+    page.locator('#explorer-list [data-path="docs/reader.md"]').click()
     expect(preview).to_have_attribute('aria-selected', 'true')
     for width in (1440, 1024, 820, 390, 320):
         page.set_viewport_size({'width': width, 'height': 850})
-        placement = '#list #inspector' if width < 720 else '#bench > #inspector'
-        expect(page.locator(placement)).to_be_visible()
+        expect(page.locator('#bench > #inspector')).to_be_visible()
+        if width < 900:
+            expect(page.locator('#explorer-list')).to_be_hidden()
+            expect(page.get_by_role('button', name='Files', exact=True)).to_be_visible()
         expect(panel.get_by_role('table')).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
         if width >= 901:
             rail = page.locator('.instrument').bounding_box()
             reader = page.locator('#inspector').bounding_box()
-            assert abs(rail['y'] - reader['y']) <= 1 and reader['width'] > 2 * rail['width'], (width, rail, reader)
+            assert abs(rail['y'] - reader['y']) <= 1 and reader['width'] > 1.8 * rail['width'], (width, rail, reader)
         if width <= 390:
             for selector in ('.reader-table', '.reader-code pre'):
                 region = panel.locator(selector)
@@ -423,7 +524,7 @@ def main():
 
         open_app(page)
         scenario_agent_lens_and_relationships(page)
-        scenario_table_search_and_scope(page)
+        scenario_explorer_search_and_scope(page)
         scenario_snapshot_escaping_and_audit(page, snapshot)
         scenario_folder_picker_and_reset(page, fixture)
         scenario_duplicate_findings(page)
@@ -432,6 +533,7 @@ def main():
         scenario_status_legend(page)
         scenario_keyboard_focus(page)
         scenario_mobile(page)
+        scenario_explorer_activation(page)
         scenario_markdown_reader(page)
         scenario_no_url_state(page)
 
@@ -439,7 +541,7 @@ def main():
         assert not errors, errors
         assert not [x for x in requests if x.startswith(('http://', 'https://'))], requests
         browser.close()
-    print('PASS: CLI hidden files and symlink exclusion; browser demo first view, agent lens, evidence, import chain, table, search, scope, snapshot, escaped content, audit download, folder picker, reset, duplicate findings, doctor draft, budget and zero limit, status legend, keyboard listbox and focus, phone readout and touch targets, Markdown tables and code, Preview/Raw keyboard and pointer, safe offline links, responsive reader, no URL state, no network requests throughout, mobile width')
+    print('PASS: CLI hidden files and symlink exclusion; browser demo first view, agent lens, evidence, import chain, Explorer file list, search, scope, snapshot, escaped content, audit download, folder picker, reset, duplicate findings, doctor draft, budget and zero limit, status legend, keyboard listbox and focus, phone readout and touch targets, Markdown tables and code, Preview/Raw keyboard and pointer, safe offline links, responsive reader, Explorer statuses and explanations, no URL state, no network requests throughout, mobile width')
 
 
 if __name__ == '__main__':

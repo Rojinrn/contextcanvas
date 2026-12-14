@@ -1,7 +1,8 @@
 import {AGENTS, STATUSES, analyze, audit, kind, decodeUtf8, rawSizeFits, utf8Length, MAX_BYTES, MAX_FILES, setupAdvice, contextBudget, DEFAULT_CODEX_BUDGET} from './core.mjs';
 import {DEMO} from './demo.mjs';
-import {STATUS_HELP, SHORT_AGENT, FINDING_TITLES, FILTER_IDS, dirName, fileName, formatBytes, exactBytes, middleEllipsis, tailEllipsis, displayOrder, flaggedPaths, matchesFilter, visibleArtifacts, spectrumWindow, directoryRuns, codexChain, importTree, budgetRuler, limitShare, attentionSummary, phoneGroups, glyph, glyphIcon, flagIcon, artifactTitle, skillDescription, projectOverview} from './view.mjs';
+import {STATUS_HELP, SHORT_AGENT, FINDING_TITLES, dirName, fileName, formatBytes, exactBytes, middleEllipsis, tailEllipsis, displayOrder, flaggedPaths, matchesFilter, visibleArtifacts, spectrumWindow, directoryRuns, codexChain, importTree, budgetRuler, limitShare, attentionSummary, phoneGroups, glyph, glyphIcon, flagIcon, artifactTitle, skillDescription, projectOverview} from './view.mjs';
 import {renderMarkdown} from './markdown.mjs';
+import {EXPLORER_FILE_TYPE, explorerActivation, explorerDirectories} from './explorer.mjs';
 
 // Browser UI, B.2 "Context Instrument". Predictions come from core.mjs and display decisions from
 // view.mjs; this module draws them and handles input. Every value derived from user files goes
@@ -20,6 +21,9 @@ const scopeLabel = cwd => cwd || 'project root';
 const plural = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 const contextLink = (path, label = path) => `<button class="filelink" type="button" data-context-path="${esc(path)}">${esc(label)}</button>`;
 const phone = matchMedia('(max-width: 719px)');
+const compactExplorer = matchMedia('(max-width: 899px)');
+const explorerAgent = agent => agent === 'Cursor rules' ? 'Cursor' : agent;
+const explorerIcon = (name, variant = '') => `<svg class="explorer-icon ${variant}" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Spectrum geometry, in CSS pixels.
@@ -46,7 +50,9 @@ const ui = {
   query: '',
   category: 'All',
   limit: DEFAULT_CODEX_BUDGET,
-  view: 'overview',        // overview, table (explorer), or spectrum
+  view: 'overview',        // overview, explorer, or spectrum
+  explorerPane: 'files',  // compact layout only
+  explorerFocus: null,    // roving tab stop in the file list
   windowStart: 0,
   previousAgent: null,     // set for one render after an agent switch, to mark changed files
   glide: false,            // animate the probe for one render (pointer moves only)
@@ -59,6 +65,7 @@ let model = null;                 // analyze() output for the current inputs
 let ordered = [];                 // artifacts in display order
 let flagged = new Set();          // paths named by a finding
 let artifactByPath = new Map();
+let explorerPaths = new Map();
 let sizes = new Map();            // raw bytes where measured, else UTF-8 bytes of the decoded text, per path
 let maxBytes = 1;
 let budgetCache = new Map();      // contextBudget() per agent and limit, for the current model
@@ -109,6 +116,7 @@ function analyzeNow() {
   model = next;
   $('scope').value = model.cwd;
   ordered = displayOrder(model.artifacts);
+  explorerPaths = explorerDirectories(ordered);
   flagged = flaggedPaths(model);
   artifactByPath = new Map(model.artifacts.map(a => [a.path, a]));
   sizes = new Map(model.artifacts.map(a => [a.path, a.rawBytes ?? utf8Length(a.text)]));
@@ -191,18 +199,18 @@ function renderControls() {
   for (const label of $('filters').querySelectorAll('label')) {
     const input = label.querySelector('input');
     input.checked = input.value === ui.filter;
-    if (input.value === 'loaded') label.querySelector('.label-text').textContent = 'Loaded by ' + SHORT_AGENT[ui.agent];
+    if (input.value === 'loaded') {
+      label.querySelector('.label-text').textContent = ui.view === 'explorer' ? 'Expected to load' : 'Loaded by ' + SHORT_AGENT[ui.agent];
+    }
     label.querySelector('.count').textContent = ordered.filter(a => matchesFilter(a, input.value, ui.agent, flagged)).length;
   }
-  $('summary').innerHTML = ui.view === 'table' && total
-    ? plural(visible.length, 'file') + ' shown'
-    : total
+  $('summary').innerHTML = total
     ? `<b>${esc(ui.agent)}</b> is predicted to load <b>${loadedCount(ui.agent)} of ${total}</b> files (${esc(formatBytes(budget.totals.Expected))}) in <span class="mono">${esc(scopeLabel(model.cwd))}</span>`
     : 'No context files recognized';
   $('budget-controls').hidden = !budget.codex;
 }
 
-// Overview first: explain the recognized inventory in ordinary language before showing a matrix.
+// Overview first: explain the recognized inventory before offering file navigation.
 function renderClarity() {
   const o = projectOverview(model, ui.agent);
   const c = o.statuses;
@@ -250,7 +258,9 @@ function exploreOverview(filter = 'all', category = 'All') {
   ui.filter = filter;
   ui.category = category;
   $('category').value = category;
-  ui.view = 'table';
+  ui.view = 'explorer';
+  ui.explorerPane = 'files';
+  ui.explorerFocus = null;
   render();
   $('spectrum-title').focus({preventScroll: true});
   $('spectrum').scrollIntoView({block: 'start'});
@@ -275,7 +285,7 @@ function renderAttention() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Files: spectrum, table or phone list
+// Files: explorer or spectrum
 
 // The readout is one element: beside the spectrum on wide screens, under the tapped row on phones.
 function parkInspector() {
@@ -285,40 +295,48 @@ function parkInspector() {
 
 function renderFiles() {
   const home = ui.view === 'overview';
+  const explorer = ui.view === 'explorer';
+  const bench = $('bench');
   $('clarity').hidden = !home;
-  $('bench').hidden = home;
-  $('attention').hidden = home || ui.view === 'table';
-  $('bench').dataset.workspaceMode = ui.view;
+  bench.hidden = home;
+  $('attention').hidden = home || explorer;
+  bench.dataset.workspaceMode = ui.view;
   for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === ui.view));
-  $('spectrum-title').textContent = ui.view === 'table' ? 'File explorer' : 'Context spectrum';
+  if (!explorer) $('explorer-list').replaceChildren();
   if (home) {
     parkInspector();
+    $('list').replaceChildren();
     $('agent-switch').classList.add('shown');
     return;
   }
   const empty = !model.artifacts.length;
-  const nothing = empty || !visible.length;
-  const table = ui.view === 'table';
+  const nothing = !visible.length;
+  if (nothing) ui.explorerPane = 'files';
+  bench.dataset.explorerPane = ui.explorerPane;
+  $('spectrum-title').innerHTML = explorer
+    ? explorerIcon('bot') + 'How ' + esc(explorerAgent(ui.agent)) + ' uses your files'
+    : 'Context spectrum';
+  $('explorer-intro').hidden = !explorer;
+  $('summary').hidden = explorer;
+  $('search').placeholder = explorer ? 'Find a file' : 'Filter by path';
   $('empty-state').hidden = !empty;
   $('filter-bar').hidden = empty;
-  $('legend').hidden = empty || table;
-  $('key-note').hidden = empty || table;
-  $('no-match').hidden = empty || visible.length > 0;
-  $('plot').hidden = nothing || table;
-  $('hint').hidden = nothing || table;
-  $('table-wrap').hidden = nothing || !table;
-  for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === ui.view));
-  // Wide screens: whenever the spectrum rows are hidden (Table view, no files, no match), the agent needs another control.
-  $('agent-switch').classList.toggle('shown', table || nothing);
-  if (phone.matches) {
+  $('legend').hidden = empty || explorer;
+  $('key-note').hidden = empty || explorer;
+  $('no-match').hidden = empty || !nothing;
+  $('plot').hidden = nothing || explorer;
+  $('hint').hidden = nothing || explorer;
+  $('explorer-results').hidden = nothing || !explorer;
+  $('agent-switch').classList.toggle('shown', explorer || nothing);
+  if (!explorer && phone.matches) {
     $('overview').hidden = true;
     renderList();
     return;
   }
   parkInspector();
-  $('list').innerHTML = '';
-  if (table && !nothing) renderTable(); else $('matrix').innerHTML = '';
-  if (table || nothing) $('overview').hidden = true; else drawSpectrum();
+  $('list').replaceChildren();
+  if (explorer) renderExplorerList();
+  if (explorer || nothing) $('overview').hidden = true; else drawSpectrum();
 }
 
 const lineWidth = path => Math.max(3, Math.min(9, Math.round(3 + 6 * Math.sqrt((sizes.get(path) || 0) / maxBytes))));
@@ -469,14 +487,38 @@ function drawOverview() {
   $('overview-range').textContent = `Files ${layout.start + 1} to ${Math.min(n, layout.start + layout.capacity)} of ${n} in the window`;
 }
 
-function renderTable() {
-  $('table-wrap').querySelector('thead').innerHTML = '<tr><th scope="col">File</th><th scope="col">' + esc(ui.agent) + ' prediction</th></tr>';
-  $('matrix').innerHTML = visible.map(a => {
-    const current = a.path === ui.selected;
-    return `<tr${current ? ' class="current"' : ''}><th scope="row"><button class="filelink" type="button" data-path="${esc(a.path)}"${current ? ' aria-current="true"' : ''}><span class="explorer-name">${esc(artifactTitle(a))}</span></button>${a.path !== artifactTitle(a) ? `<span class="explorer-path">${esc(a.path)}</span>` : ''}${skillDescription(a) ? '<span class="explorer-description">' + esc(skillDescription(a)) + '</span>' : ''}</th>`
-      + [ui.agent].map(agent => `<td class="${agent === ui.agent ? 'selected-agent' : ''}">${glyphIcon(a.links[agent].status)}${esc(a.links[agent].status)}</td>`).join('')
-      + '</tr>';
+function explorerStatus({label, icon, tone}) {
+  return `<span class="activation-status" data-tone="${tone}">${explorerIcon(icon)}${esc(label)}</span>`;
+}
+
+function renderExplorerList() {
+  const list = $('explorer-list');
+  const scroll = list.scrollTop;
+  $('explorer-count').textContent = plural(visible.length, 'file');
+  if (!visible.some(a => a.path === ui.explorerFocus)) ui.explorerFocus = ui.selected;
+  list.innerHTML = visible.map((a, i) => {
+    const id = 'explorer-file-' + i;
+    const directory = explorerPaths.get(a.path);
+    const activation = explorerActivation(a, ui.agent);
+    const type = EXPLORER_FILE_TYPE[a.kind];
+    return `<li><button class="explorer-file" type="button" data-path="${esc(a.path)}" tabindex="${a.path === ui.explorerFocus ? 0 : -1}"`
+      + (a.path === ui.selected ? ' aria-current="true"' : '')
+      + ` aria-labelledby="${id}-name${directory ? ' ' + id + '-dir' : ''}" aria-describedby="${id}-reason" title="${esc(a.path)}">`
+      + `<span class="explorer-file-type" data-kind="${a.kind}">${explorerIcon(type.icon)}</span>`
+      + `<span class="explorer-file-copy"><span class="explorer-name" id="${id}-name">${esc(artifactTitle(a))}</span>`
+      + (directory ? `<span class="explorer-path" id="${id}-dir">${explorerIcon('folder')}<span>${esc(directory)}</span></span>` : '')
+      + `<span class="explorer-evidence" id="${id}-reason">${explorerStatus(activation)}`
+      + ` <span class="explorer-reason">${esc(tailEllipsis(activation.reason, 145))}</span></span></span>`
+      + explorerIcon('chevron-right', 'explorer-chevron') + '</button></li>';
   }).join('');
+  list.scrollTop = scroll;
+  const current = list.querySelector('[aria-current="true"]');
+  if (current && ui.explorerFocus === ui.selected && list.clientHeight && list.scrollHeight > list.clientHeight) {
+    const frame = list.getBoundingClientRect();
+    const row = current.getBoundingClientRect();
+    if (row.top < frame.top) list.scrollTop += row.top - frame.top;
+    else if (row.bottom > frame.bottom) list.scrollTop += row.bottom - frame.bottom;
+  }
 }
 
 // Phones: the spectrum as a list grouped by top-level folder, with the readout under the tapped row.
@@ -505,7 +547,7 @@ function renderList() {
       html += `<button class="row" type="button" data-path="${esc(a.path)}" aria-expanded="${a.path === ui.selected}"`
         + ` aria-label="${esc(a.path)}. ${esc(AGENTS.map(agent => agent + ': ' + a.links[agent].status).join('. '))}${finding ? '. Named by a finding' : ''}">`
         + `<span><span class="n">${esc(label)}</span><span class="b">${esc(formatBytes(sizes.get(a.path) || 0))}${finding ? ' <span class="flag">Finding</span>' : ''}</span></span>`
-        + (ui.view === 'table' ? `<span class="phone-status">${esc(a.links[ui.agent].status)}</span>` : `<svg viewBox="0 0 120 34" aria-hidden="true">${lanes}</svg>`) + '</button>';
+        + `<svg viewBox="0 0 120 34" aria-hidden="true">${lanes}</svg></button>`;
       if (a.path === ui.selected) html += '<div class="readout-slot"></div>';
     }
     if (group.sliced) html += `<button class="button show-all" type="button" data-action="show-group" data-group="${esc(group.key)}">Show all ${group.items.length} files in ${esc(name)}</button>`;
@@ -570,9 +612,18 @@ function renderInspector() {
     box.replaceChildren();
     return;
   }
+  const explorer = ui.view === 'explorer';
   const a = artifactByPath.get(ui.selected);
   if (!a) {
     reader = null;
+    if (explorer) {
+      box.innerHTML = '<div class="reader-title"><h2 class="name" id="inspector-name" tabindex="-1">No file open</h2><p class="empty-note">'
+        + (model.artifacts.length
+          ? 'Clear the search or filters to find a file to read.'
+          : 'Open a folder or import a snapshot to see its context files here.')
+        + '</p></div>';
+      return;
+    }
     box.innerHTML = '<h2 class="name" id="inspector-name" tabindex="-1">Readout</h2><p class="empty-note">'
       + (model.artifacts.length
         ? 'Select a file to see why each agent is predicted to load it or not.'
@@ -595,8 +646,9 @@ function renderInspector() {
   const verdicts = [ui.agent, ...AGENTS.filter(x => x !== ui.agent)].map(agent => {
     const link = a.links[agent];
     const now = agent === ui.agent;
-    return `<li class="verdict${now ? ' now' : ''}">${glyphIcon(link.status)}`
-      + `<span class="agent-name">${esc(agent)}</span><span class="status" title="${esc(STATUS_HELP[link.status])}">${esc(link.status)}</span>`
+    const activation = explorer ? explorerActivation(a, agent) : null;
+    return `<li class="verdict${now ? ' now' : ''}">${activation ? explorerIcon(activation.icon) : glyphIcon(link.status)}`
+      + `<span class="agent-name">${esc(agent)}</span><span class="status" title="${esc(STATUS_HELP[link.status])}">${esc(activation?.label ?? link.status)}</span>`
       // The status meaning, unless the reason already is that meaning (Not auto-loaded).
       + (now && link.status !== 'Not auto-loaded' ? `<p class="status-help">${esc(STATUS_HELP[link.status])}</p>` : '')
       + `<p class="reason">${esc(link.reason)}</p>`
@@ -615,7 +667,6 @@ function renderInspector() {
   const references = (items, out) => items.slice(0, 20).map(r => reference(r, out)).join('')
     + (items.length > 20 ? `<li class="fine">Showing 20 of ${items.length}</li>` : '');
 
-  const explorer = ui.view === 'table';
   const sameDocument = reader?.path === a.path && reader.text === a.text && reader.view === ui.view;
   const analysisOpen = sameDocument && box.querySelector('.reader-analysis')?.open;
   const otherAgentsOpen = sameDocument && box.querySelector('.other-agents')?.open;
@@ -623,10 +674,18 @@ function renderInspector() {
     reader = {path: a.path, text: a.text, view: ui.view, tab: explorer ? 'preview' : 'raw', preview: null};
   }
   const markdown = isMarkdown(a.path);
-  const title = `<div class="reader-title"><p class="path">${esc(dir ? dir + '/' : 'project root')}</p>`
-    + `<h2 class="name" id="inspector-name" tabindex="-1">${esc(artifactTitle(a))}</h2>`
-    + `<p class="facts"><span>${esc(a.kind)}</span>${sizeFacts(a)}`
-    + (position >= 0 ? `<span>File <b>${position + 1}</b> of <b>${visible.length}</b> shown</span>` : '') + '</p></div>';
+  const type = EXPLORER_FILE_TYPE[a.kind];
+  const description = explorer ? skillDescription(a) : '';
+  const activation = explorer ? explorerActivation(a, ui.agent) : null;
+  const back = explorer ? `<button type="button" class="explorer-back" data-action="explorer-files">${explorerIcon('chevron-left')}Files</button>` : '';
+  const location = a.kind === 'Skill' && explorer ? a.path : dir ? dir + '/' : scopeLabel(dir);
+  const title = '<div class="reader-title">' + back
+    + `<p class="path">${esc(location)}</p><h2 class="name" id="inspector-name" tabindex="-1">${esc(artifactTitle(a))}</h2>`
+    + `<p class="facts"><span>${explorer ? explorerIcon(type.icon) + esc(type.label) : esc(a.kind)}</span>${sizeFacts(a)}`
+    + (!explorer && position >= 0 ? `<span>File <b>${position + 1}</b> of <b>${visible.length}</b> shown</span>` : '') + '</p>'
+    + (description ? `<p class="reader-skill-description">${esc(description)}</p>` : '')
+    + (activation ? `<div class="reader-activation"><p>${explorerStatus(activation)}<span class="activation-agent">${esc(explorerAgent(ui.agent))}</span></p>`
+      + `<p class="reader-reason">${esc(tailEllipsis(activation.reason, 280))}</p></div>` : '') + '</div>';
 
   const analysis = alerts + `<ul class="verdicts" aria-label="Selected agent prediction">${verdicts[0]}</ul>`
     + (explorer ? `<details class="other-agents"${otherAgentsOpen ? ' open' : ''}><summary>Other agents</summary><ul class="verdicts">${verdicts.slice(1).join('')}</ul></details>`
@@ -648,7 +707,7 @@ function renderInspector() {
 function focusInspector() {
   const heading = $('inspector-name');
   if (heading) heading.focus({preventScroll: true});
-  (ui.view === 'table' && heading ? heading : $('inspector')).scrollIntoView({block: 'nearest'});
+  (ui.view === 'explorer' && heading ? heading : $('inspector')).scrollIntoView({block: 'nearest'});
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -808,7 +867,11 @@ function clearFilters() {
 // File links in panels: show the file, clearing filters only if they hide it, then move focus to the readout.
 function follow(path) {
   if (!artifactByPath.has(path)) return;
-  if (ui.view === 'overview') ui.view = 'table';
+  if (ui.view === 'overview') ui.view = 'explorer';
+  if (ui.view === 'explorer') {
+    ui.explorerPane = 'reader';
+    ui.explorerFocus = path;
+  }
   if (!visible.some(a => a.path === path)) clearFilters();
   ui.selected = path;
   ui.centre = true;
@@ -832,6 +895,8 @@ function reset(name, files, note, start = {}) {
   $('scope').value = start.cwd || '';
   clearFilters();
   ui.windowStart = 0;
+  ui.explorerPane = 'files';
+  ui.explorerFocus = null;
   ui.expanded = new Set();
   ui.fullGroups = new Set();
   analyzeNow();
@@ -872,6 +937,7 @@ document.addEventListener('click', event => {
   const {action, view, contextPath, path, group} = target.dataset;
   if (view) {
     ui.view = view;
+    if (view === 'explorer') ui.explorerPane = 'files';
     render();
     return;
   }
@@ -898,6 +964,13 @@ document.addEventListener('click', event => {
   }
   if (action === 'demo') {
     loadDemo();
+    return;
+  }
+  if (action === 'explorer-files') {
+    ui.explorerPane = 'files';
+    $('bench').dataset.explorerPane = 'files';
+    const current = $('explorer-list').querySelector('[aria-current="true"]');
+    (current ?? $('spectrum-title')).focus();
     return;
   }
   if (action === 'clear-filters') {
@@ -927,9 +1000,34 @@ document.addEventListener('click', event => {
     $('options').focus({preventScroll: true});
     return;
   }
+  if (target.classList.contains('explorer-file')) {
+    ui.explorerFocus = path;
+    ui.explorerPane = 'reader';
+    probe(path);
+    if (compactExplorer.matches) focusInspector();
+    else {
+      $('inspector-name')?.scrollIntoView({block: 'nearest'});
+      $('announce').textContent = artifactTitle(artifactByPath.get(path)) + ' opened in the reader.';
+    }
+    return;
+  }
   probe(path);
   if (target.classList.contains('row')) focusInspector();
-  else if (ui.view === 'table' && event.detail > 0) $('inspector-name')?.scrollIntoView({block: 'nearest'});
+});
+
+$('explorer-list').addEventListener('keydown', event => {
+  const keys = ['ArrowUp', 'ArrowDown', 'Home', 'End'];
+  const current = event.target.closest('.explorer-file');
+  if (!current || !keys.includes(event.key)) return;
+  event.preventDefault();
+  const items = [...$('explorer-list').querySelectorAll('.explorer-file')];
+  const at = items.indexOf(current);
+  const moves = {ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: items.length - 1};
+  const next = items[Math.max(0, Math.min(moves[event.key], items.length - 1))];
+  current.tabIndex = -1;
+  next.tabIndex = 0;
+  ui.explorerFocus = next.dataset.path;
+  next.focus();
 });
 
 $('inspector').addEventListener('click', event => {
@@ -1118,7 +1216,9 @@ $('export').addEventListener('click', () => {
 new ResizeObserver(() => {
   if (model && !phone.matches && ui.view === 'spectrum' && visible.length) drawSpectrum();
 }).observe($('field'));
-phone.addEventListener('change', () => render());
+phone.addEventListener('change', () => {
+  if (ui.view === 'spectrum') render();
+});
 
 buildControls();
 loadDemo();

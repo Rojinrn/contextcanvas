@@ -72,7 +72,9 @@ flowchart LR
 
 A browser UI and a Node CLI share the same artifact classifier. The resolver is a pure JavaScript function; it needs neither file system access nor a model API. A second pure module, `src/view.mjs`, turns its output into display decisions (order, filters, spectrum window, chain, ruler) without ever deciding a status.
 
-The File Explorer opens Markdown in Preview and offers a Raw tab for the original source. Preview includes tables, read-only task lists and highlighting for common fenced-code languages. Raw HTML and image alt text display as text. Project links open recognized files in the explorer and explicit HTTP(S) links open in a separate tab. The generated `index.html` includes the parser, highlighter, styles and license notices and runs offline.
+The File Explorer shows each file’s expected use and the reason for the selected agent. Use search and filters to narrow the list, or use the arrow keys to move through it and Enter to open a file. On smaller screens, the **Files** button returns from the document to the list.
+
+The reader opens Markdown in Preview and offers a Raw tab for the original source. Preview includes tables, read-only task lists and highlighting for common fenced-code languages. Raw HTML and image alt text display as text. Project links open recognized files in the explorer and explicit HTTP(S) links open in a separate tab. The generated `index.html` includes the parser, highlighter, styles and license notices and runs offline.
 
 ```sh
 npm ci --ignore-scripts

@@ -45,7 +45,7 @@
 
 <nav class="workspace-nav" id="workspace-nav" tabindex="-1" aria-label="Workspace view">
   <button type="button" data-view="overview" aria-pressed="true">Overview</button>
-  <button type="button" data-view="table" aria-pressed="false">File explorer</button>
+  <button type="button" data-view="explorer" aria-pressed="false">File explorer</button>
   <button type="button" data-view="spectrum" aria-pressed="false">Advanced analysis</button>
 </nav>
 
@@ -62,6 +62,10 @@
       <div class="section-head">
         <h2 id="spectrum-title" tabindex="-1">Context spectrum</h2>
         <p class="summary" id="summary"></p>
+        <div class="explorer-intro" id="explorer-intro" hidden>
+          <p>Expected behavior for your current working directory.</p>
+          <p class="explorer-note"><svg class="explorer-icon" aria-hidden="true"><use href="#icon-info"/></svg>Static estimates from documented rules.</p>
+        </div>
       </div>
 
       <div class="empty-state" id="empty-state" hidden>
@@ -80,7 +84,10 @@
           <label><input type="radio" name="filter" value="findings"><span class="label-text">Findings</span> <span class="count"></span></label>
         </fieldset>
         <label class="visually-hidden" for="search">Filter by path</label>
-        <input type="search" id="search" placeholder="Filter by path" autocomplete="off" spellcheck="false">
+        <div class="filter-search">
+          <svg class="explorer-icon" aria-hidden="true"><use href="#icon-search"/></svg>
+          <input type="search" id="search" placeholder="Filter by path" autocomplete="off" spellcheck="false">
+        </div>
         <label class="visually-hidden" for="category">Kind</label>
         <select id="category">
           <option value="All">All kinds</option>
@@ -109,12 +116,9 @@
       <p class="hint" id="hint">Each column is a file and each row an agent. Left and right arrow keys move the probe between files; up and down change the agent.</p>
       <p class="empty-note" id="no-match" hidden>No files match this view. <button class="linkish" type="button" data-action="clear-filters">Show all files</button></p>
 
-      <div class="table-wrap" id="table-wrap" hidden>
-        <table>
-          <caption class="visually-hidden">Files and predictions for the selected agent</caption>
-          <thead><tr><th scope="col">File</th><th scope="col">Codex</th><th scope="col">Claude Code</th><th scope="col">Cursor rules</th></tr></thead>
-          <tbody id="matrix" data-region></tbody>
-        </table>
+      <div id="explorer-results" hidden>
+        <p class="explorer-count" id="explorer-count" role="status"></p>
+        <ul class="explorer-list" id="explorer-list" aria-label="Context files" role="list" data-region></ul>
       </div>
 
       <div class="list" id="list" data-region></div>
@@ -164,6 +168,74 @@
 
 <svg width="0" height="0" class="defs" aria-hidden="true">
   <defs>
+    <!-- Explorer icons from Lucide 1.91.0. See THIRD_PARTY_NOTICES.txt. -->
+    <symbol id="icon-book-open" viewBox="0 0 24 24">
+      <path d="M12 5v16" />
+      <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />
+    </symbol>
+    <symbol id="icon-bot" viewBox="0 0 24 24">
+      <path d="M12 8V4H8" />
+      <rect width="16" height="12" x="4" y="8" rx="2" />
+      <path d="M2 14h2" />
+      <path d="M20 14h2" />
+      <path d="M15 13v2" />
+      <path d="M9 13v2" />
+    </symbol>
+    <symbol id="icon-chevron-left" viewBox="0 0 24 24">
+      <path d="m15 18-6-6 6-6" />
+    </symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24">
+      <path d="m9 18 6-6-6-6" />
+    </symbol>
+    <symbol id="icon-circle-check" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="m16 9-5.5 5.5L8 12" />
+    </symbol>
+    <symbol id="icon-circle-minus" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 12h8" />
+    </symbol>
+    <symbol id="icon-circle-question-mark" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" />
+      <path d="M12 17h.01" />
+    </symbol>
+    <symbol id="icon-file-text" viewBox="0 0 24 24">
+      <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+      <path d="M10 9H8" />
+      <path d="M16 13H8" />
+      <path d="M16 17H8" />
+    </symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24">
+      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+    </symbol>
+    <symbol id="icon-git-branch" viewBox="0 0 24 24">
+      <path d="M15 6a9 9 0 0 0-9 9V3" />
+      <circle cx="18" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+    </symbol>
+    <symbol id="icon-graduation-cap" viewBox="0 0 24 24">
+      <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+      <path d="M22 10v6" />
+      <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+    </symbol>
+    <symbol id="icon-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24">
+      <path d="m21 21-4.34-4.34" />
+      <circle cx="11" cy="11" r="8" />
+    </symbol>
+    <symbol id="icon-skip-forward" viewBox="0 0 24 24">
+      <path d="M21 4v16" />
+      <path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" />
+    </symbol>
+    <symbol id="icon-zap" viewBox="0 0 24 24">
+      <path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" />
+    </symbol>
     <symbol id="mark" viewBox="0 0 32 32">
       <rect width="32" height="32" rx="6.5" style="fill: var(--ink)"/>
       <rect x="5" y="7" width="4" height="18" style="fill: var(--sheet)"/>
