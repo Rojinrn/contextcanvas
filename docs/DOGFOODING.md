@@ -4,20 +4,20 @@ This repository is also a small, deliberately readable multi-agent project.
 
 ## Try it locally
 
-1. Open the built index.html in Chromium or run the CLI with Node 22+.
-2. Use the repository root as the project folder. For reliable dot-directory discovery use the CLI:
+1. From the ContextCanvas checkout, use Node 22+ and run `npm ci --ignore-scripts` followed by `npm run build`.
+2. Run the CLI from the repository root:
 
    ```sh
-   node scan.mjs . /tmp/contextcanvas-self-snapshot.json
+   node cli.mjs
    ```
 
-   Choose a new output filename if it already exists.
-3. Import the snapshot and compare Codex, Claude Code and Cursor rules.
+   The report opens directly in Overview. No JSON import is needed.
+3. Switch between Codex, Claude Code and Cursor. Compare the predicted states in File Explorer.
 4. Inspect AGENTS.md, CLAUDE.md, the review skill, this document and PRODUCT.md. Ask why their predicted states differ.
 5. Compare the root scope with src. Inspect the CLAUDE.md import.
-6. Repeat on a trusted personal project if useful.
+6. Repeat on a trusted personal project: use the [local installation](../README.md#run-it-locally) and run `contextcanvas` from that project's directory. Rerun after changing files.
 
-A snapshot includes document contents. Keep it private; do not attach it to issues or commit it. An audit removes document bodies but paths can still disclose information.
+Generated HTML reports and optional JSON snapshots include document contents. Keep it private; do not attach it to issues or commit it. An audit removes document bodies but paths can still disclose information.
 
 ## Feedback template
 

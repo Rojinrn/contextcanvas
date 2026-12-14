@@ -1,8 +1,20 @@
 # ContextCanvas
 
-**See how your coding agents get project context.**
+**See how your AI coding agents are expected to discover project context.**
 
 A local-first, read-only inspector for project instructions, agent skills, rules and documentation. Stop guessing which guidance is expected to load when switching between coding agents.
+
+## Quick start
+
+**Planned public npm release (not available yet):**
+
+```sh
+npx contextcanvas
+```
+
+Run it from your project directory. No configuration, account or running server is required by ContextCanvas itself. Node.js 22+ is required; npm may need network access to obtain the package. Scanning and the interactive report stay local.
+
+Until the package name and first public release are confirmed, do **not** run the registry command above: use the [local installation](#run-it-locally) instead. The checkout can already install a `contextcanvas` command that works from any project directory.
 
 ![ContextCanvas Overview for the synthetic Signal Yard project](docs/assets/cli/overview.png)
 
@@ -28,7 +40,7 @@ cd "/path/to/your/project"
 contextcanvas
 ```
 
-On Windows, replace `/tmp` with an existing temporary directory such as PowerShell's `$env:TEMP`. A global install uses npm's configured global prefix. To try the checkout without a global install, run `npm run build` in the checkout, then run `node "/path/to/contextcanvas/cli.mjs"` from your project directory. The package is private while npm publication is pending.
+On Windows, replace `/tmp` with an existing temporary directory such as PowerShell's `$env:TEMP`. A global install uses npm's configured global prefix. To try the checkout without a global install, run `npm run build` in the checkout, then run `node "/path/to/contextcanvas/cli.mjs"` from your project directory. The package is private while npm publication is pending. See the [release checklist](docs/RELEASING.md) for the remaining publication gates. Rebuild and reinstall the tarball after checkout updates.
 
 | Command | Behavior |
 | --- | --- |
