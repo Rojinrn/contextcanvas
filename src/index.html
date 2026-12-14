@@ -1,8 +1,282 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>ContextCanvas — AI context inspector</title><style>/*CSS*/</style></head><body>
-<header><div class="brand"><div class="logo">◈</div><div>context<span>canvas</span><small>ENGINEERING WORKSPACE</small></div></div><div class="top-actions"><span class="local"><i></i> Local · read only</span><button id="demo" class="quiet">Sample</button><label class="quiet upload">Import snapshot<input id="snapshot" type="file" accept=".json,application/json"></label><label class="primary upload">＋ Open folder<input id="folder" type="file" webkitdirectory multiple></label></div></header>
-<div class="layout"><aside class="sidebar"><div class="eyebrow">WORKSPACE</div><div class="workspace"><div class="folder-icon">▣</div><div><b id="project"></b><small>Context inventory</small></div></div><div class="eyebrow">AGENT LENSES</div><div id="agents"></div><div class="eyebrow scope-label">SIMULATE SESSION</div><label class="field">Working directory<input id="scope" placeholder="Root (e.g. src/ui)"></label><label class="field">Claude instruction mode<select id="claude-mode"><option value="fallback">Default / fallback</option><option value="both">Both files</option><option value="claude">CLAUDE only</option></select></label><p class="side-note">Rules predict context eligibility. They cannot prove what a model saw.</p><div class="sidebar-bottom">V0.1 <span>STATIC ANALYSIS</span></div></aside>
-<main><div class="heading"><div><div class="eyebrow accent">CONTEXT / OVERVIEW</div><h1>Know what your agents know.</h1><p id="scan-note"></p></div><button id="export" class="quiet">↓ Export audit</button></div><div id="error" role="alert"></div><div class="metrics"><article><span>Context artifacts</span><strong id="total"></strong><small>Recognized files</small></article><article><span>Expected for agent</span><strong id="expected"></strong><small>Predicted, not observed</small></article><article><span>Review findings</span><strong id="issues"></strong><small>Limited static checks</small></article></div>
-<div class="tools"><div class="tabs"><button data-view="map" aria-pressed="true">◈ Map</button><button data-view="matrix" aria-pressed="false">▦ Matrix</button></div><input id="search" type="search" aria-label="Search files" placeholder="Search paths…"><select id="category" aria-label="Artifact category"><option>All</option><option>Instructions</option><option>Skill</option><option>Rule</option><option>Knowledge</option></select></div>
-<section id="map-wrap" class="panel"><div class="map-root"><div class="root-mark">◈</div><div><small>SELECTED AGENT</small><h2 id="map-title"></h2></div><span class="root-hint">Static context map</span></div><div class="connector"></div><div id="map"></div></section><section id="matrix-wrap" class="panel table-wrap" hidden><table><thead><tr><th>Artifact</th><th>Codex</th><th>Claude Code</th><th>Cursor rules</th></tr></thead><tbody id="matrix"></tbody></table></section>
-<section class="findings panel"><div class="section-title"><h2>Review findings</h2><span>Evidence, not a score</span></div><ul id="warnings"></ul></section><footer>ContextCanvas · Project-local files only · No agent session telemetry · No network calls</footer></main>
-<aside class="inspector" id="inspector" aria-label="Artifact inspector"></aside></div><script>/*JS*/</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ContextCanvas: what your coding agents are predicted to load</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6.5' fill='%23172024'/%3E%3Crect x='5' y='7' width='4' height='18' fill='%23f8faf8'/%3E%3Crect x='11.5' y='7' width='1.6' height='18' fill='%23f8faf8'/%3E%3Crect x='15.6' y='7.6' width='3' height='16.8' fill='none' stroke='%23f8faf8' stroke-width='1.2' stroke-dasharray='2.1 1.7'/%3E%3Crect x='23.4' y='7' width='2.2' height='18' fill='%23ffb24d'/%3E%3Cpath d='M21.6 3.6h5.8l-2.9 3.1zM21.6 28.4h5.8l-2.9-3.1z' fill='%23ffb24d'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<a class="skip-link" href="#workspace-nav">Skip to workspace navigation</a>
+
+<header class="workspace-header">
+  <div class="bar">
+    <div class="workspace-identity">
+      <h1 class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#mark"/></svg>ContextCanvas</h1>
+      <div class="source">
+        <span class="source-name" id="project"></span><span id="scan-note"></span>
+        <span id="report-date" hidden>Point-in-time scan · <time id="scan-time"></time></span>
+        <details id="scan-details" class="scan-details" hidden>
+          <summary id="scan-details-label">Scan details</summary>
+          <p>Coverage is limited to supported project context files. Common dependency, build and metadata directories are excluded, and symbolic links are skipped.</p>
+          <p id="scan-limits"></p>
+          <ul id="scan-skips" hidden></ul>
+        </details>
+      </div>
+    </div>
+    <div class="actions">
+      <label class="button file-button primary" data-browser-only hidden><svg class="workspace-icon" aria-hidden="true"><use href="#icon-folder"/></svg>Open folder<input id="folder" type="file" webkitdirectory multiple></label>
+      <label class="button file-button" data-browser-only hidden><svg class="workspace-icon" aria-hidden="true"><use href="#icon-upload"/></svg>Import snapshot<input id="snapshot" type="file" accept=".json,application/json"></label>
+      <button class="button quiet-action" id="demo" type="button" data-browser-only hidden>Demo</button>
+      <button class="button quiet-action" id="export" type="button"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-download"/></svg>Export audit</button>
+    </div>
+  </div>
+  <div class="session">
+    <div class="field-inline">
+      <label for="scope">Working directory</label>
+      <input id="scope" list="scope-dirs" placeholder="project root" autocomplete="off" spellcheck="false">
+      <datalist id="scope-dirs"></datalist>
+    </div>
+    <div class="field-inline">
+      <label for="claude-mode">Claude instruction mode</label>
+      <select id="claude-mode">
+        <option value="fallback">Default (fallback)</option>
+        <option value="both">Both files</option>
+        <option value="claude">CLAUDE.md only</option>
+      </select>
+    </div>
+    <p class="premise"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-info"/></svg><span><strong>Static predictions</strong> Based on documented loading rules.</span></p>
+  </div>
+  <p class="error" id="error" role="alert"></p>
+</header>
+
+<div class="workspace-toolbar">
+  <nav class="workspace-nav" id="workspace-nav" tabindex="-1" aria-label="Workspace view">
+    <button type="button" data-view="overview" aria-pressed="true">Overview</button>
+    <button type="button" data-view="explorer" aria-pressed="false">File explorer</button>
+    <button type="button" data-view="spectrum" aria-pressed="false">Advanced analysis</button>
+  </nav>
+  <fieldset class="agent-switch" id="agent-switch">
+    <legend class="visually-hidden">Agent</legend>
+    <span class="agent-caption" aria-hidden="true"><svg class="workspace-icon" aria-hidden="true"><use href="#icon-bot"/></svg>Agent</span>
+    <div class="agent-options" id="agent-options"></div>
+  </fieldset>
+</div>
+
+<section class="attention" id="attention" aria-labelledby="attention-title" data-region></section>
+
+<main class="clarity sheet" id="clarity" aria-labelledby="clarity-title" data-region></main>
+<main class="bench" id="bench" hidden>
+  <div class="instrument sheet">
+    <section class="spectrum" id="spectrum" aria-labelledby="spectrum-title" tabindex="-1">
+      <div class="section-head">
+        <h2 id="spectrum-title" tabindex="-1">Context spectrum</h2>
+        <p class="summary" id="summary"></p>
+        <div class="explorer-intro" id="explorer-intro" hidden>
+          <p>Expected behavior for your current working directory.</p>
+          <p class="explorer-note"><svg class="explorer-icon" aria-hidden="true"><use href="#icon-info"/></svg>Static estimates from documented rules.</p>
+        </div>
+      </div>
+
+      <div class="empty-state" id="empty-state" hidden>
+        <p class="empty-title">No context files recognized</p>
+        <p>ContextCanvas reads AGENTS.md, CLAUDE.md, Claude and Cursor rules, skills and the docs folder. None were recognized in this selection. Agents may still receive instructions and context from elsewhere.</p>
+        <p class="empty-actions" data-browser-only hidden><button class="button" type="button" data-action="demo">Explore the synthetic demo</button></p>
+      </div>
+
+      <div class="filters" id="filter-bar">
+        <fieldset class="segmented" id="filters">
+          <legend>Show</legend>
+          <label><input type="radio" name="filter" value="all" checked><span class="label-text">All files</span> <span class="count"></span></label>
+          <label><input type="radio" name="filter" value="loaded"><span class="label-text">Loaded</span> <span class="count"></span></label>
+          <label><input type="radio" name="filter" value="on-demand"><span class="label-text">On demand</span> <span class="count"></span></label>
+          <label><input type="radio" name="filter" value="differ"><span class="label-text">Agents differ</span> <span class="count"></span></label>
+          <label><input type="radio" name="filter" value="findings"><span class="label-text">Findings</span> <span class="count"></span></label>
+        </fieldset>
+        <label class="visually-hidden" for="search">Filter by path</label>
+        <div class="filter-search">
+          <svg class="explorer-icon" aria-hidden="true"><use href="#icon-search"/></svg>
+          <input type="search" id="search" placeholder="Filter by path" autocomplete="off" spellcheck="false">
+        </div>
+        <label class="visually-hidden" for="category">Kind</label>
+        <select id="category">
+          <option value="All">All kinds</option>
+          <option value="Instructions">Instructions</option>
+          <option value="Skill">Skills</option>
+          <option>Knowledge</option>
+        </select>
+      </div>
+
+      <div class="overview" id="overview" hidden>
+        <svg id="overview-svg" aria-hidden="true"></svg>
+        <div class="caption"><span id="overview-range"></span><span>Click or drag to move the window</span></div>
+      </div>
+
+      <div class="plot" id="plot">
+        <fieldset class="agents" id="agents">
+          <legend>Agent</legend>
+        </fieldset>
+        <div class="field" id="field">
+          <div class="bands" id="bands" aria-hidden="true"></div>
+          <svg class="lines" id="lines" aria-hidden="true"></svg>
+          <div class="options" id="options" role="listbox" tabindex="0" aria-label="Files. Left and right arrow keys move the probe; up and down change the agent."></div>
+          <div class="labels" id="labels" aria-hidden="true"></div>
+        </div>
+      </div>
+      <p class="hint" id="hint">Each column is a file and each row an agent. Left and right arrow keys move the probe between files; up and down change the agent.</p>
+      <p class="empty-note" id="no-match" hidden>No files match this view. <button class="linkish" type="button" data-action="clear-filters">Show all files</button></p>
+
+      <div id="explorer-results" hidden>
+        <p class="explorer-count" id="explorer-count" role="status"></p>
+        <ul class="explorer-list" id="explorer-list" aria-label="Context files" role="list" data-region></ul>
+      </div>
+
+      <div class="list" id="list" data-region></div>
+
+      <dl class="key" id="legend" aria-label="Status key"></dl>
+      <p class="key-note" id="key-note"></p>
+    </section>
+
+    <section class="chain" id="chain" aria-labelledby="chain-title">
+      <div class="section-head">
+        <h2 id="chain-title">Instruction chain</h2>
+        <p class="summary" id="chain-summary"></p>
+      </div>
+      <div id="chain-track" data-region></div>
+      <div class="budget" id="budget">
+        <div id="budget-content"></div>
+        <div class="budget-controls" id="budget-controls">
+          <label for="budget-limit">Assumed Codex limit, KiB</label>
+          <input id="budget-limit" type="number" value="32" min="0" max="1024" step="1" inputmode="numeric">
+        </div>
+        <details class="budget-sizes" id="budget-sizes">
+          <summary>Size by status and largest files</summary>
+          <div id="budget-sizes-content" data-region></div>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <aside class="readout sheet" id="inspector" aria-labelledby="inspector-name" tabindex="-1" data-region></aside>
+
+  <div class="notes">
+    <section class="findings" id="findings" aria-labelledby="findings-title">
+      <div class="section-head">
+        <h2 id="findings-title" tabindex="-1">Findings</h2>
+        <p class="summary" id="findings-summary"></p>
+      </div>
+      <ul class="finding-list" id="warnings" data-region></ul>
+      <div id="status-notes" data-region></div>
+    </section>
+    <section class="doctor" id="doctor" aria-labelledby="doctor-title" data-region></section>
+  </div>
+</main>
+
+<footer class="footer">ContextCanvas reads project files locally and makes no network requests. Static predictions from documented rules; no agent session telemetry.<span id="report-refresh" hidden> Rerun <code>contextcanvas</code> to update this report.</span></footer>
+
+<p class="visually-hidden" id="announce" aria-live="polite"></p>
+
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <defs>
+    <!-- Interface icons from Lucide 1.91.0. See THIRD_PARTY_NOTICES.txt. -->
+    <symbol id="icon-download" viewBox="0 0 24 24">
+      <path d="M12 15V3" />
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <path d="m7 10 5 5 5-5" />
+    </symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24">
+      <path d="M12 3v12" />
+      <path d="m17 8-5-5-5 5" />
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    </symbol>
+    <symbol id="icon-book-open" viewBox="0 0 24 24">
+      <path d="M12 5v16" />
+      <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" />
+    </symbol>
+    <symbol id="icon-bot" viewBox="0 0 24 24">
+      <path d="M12 8V4H8" />
+      <rect width="16" height="12" x="4" y="8" rx="2" />
+      <path d="M2 14h2" />
+      <path d="M20 14h2" />
+      <path d="M15 13v2" />
+      <path d="M9 13v2" />
+    </symbol>
+    <symbol id="icon-chevron-left" viewBox="0 0 24 24">
+      <path d="m15 18-6-6 6-6" />
+    </symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24">
+      <path d="m9 18 6-6-6-6" />
+    </symbol>
+    <symbol id="icon-circle-check" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="m16 9-5.5 5.5L8 12" />
+    </symbol>
+    <symbol id="icon-circle-minus" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 12h8" />
+    </symbol>
+    <symbol id="icon-circle-question-mark" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" />
+      <path d="M12 17h.01" />
+    </symbol>
+    <symbol id="icon-file-text" viewBox="0 0 24 24">
+      <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+      <path d="M10 9H8" />
+      <path d="M16 13H8" />
+      <path d="M16 17H8" />
+    </symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24">
+      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+    </symbol>
+    <symbol id="icon-git-branch" viewBox="0 0 24 24">
+      <path d="M15 6a9 9 0 0 0-9 9V3" />
+      <circle cx="18" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+    </symbol>
+    <symbol id="icon-graduation-cap" viewBox="0 0 24 24">
+      <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+      <path d="M22 10v6" />
+      <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+    </symbol>
+    <symbol id="icon-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24">
+      <path d="m21 21-4.34-4.34" />
+      <circle cx="11" cy="11" r="8" />
+    </symbol>
+    <symbol id="icon-skip-forward" viewBox="0 0 24 24">
+      <path d="M21 4v16" />
+      <path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" />
+    </symbol>
+    <symbol id="icon-zap" viewBox="0 0 24 24">
+      <path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" />
+    </symbol>
+    <symbol id="mark" viewBox="0 0 32 32">
+      <rect width="32" height="32" rx="6.5" style="fill: var(--ink)"/>
+      <rect x="5" y="7" width="4" height="18" style="fill: var(--sheet)"/>
+      <rect x="11.5" y="7" width="1.6" height="18" style="fill: var(--sheet)"/>
+      <rect x="15.6" y="7.6" width="3" height="16.8" style="fill: none; stroke: var(--sheet)" stroke-width="1.2" stroke-dasharray="2.1 1.7"/>
+      <rect x="23.4" y="7" width="2.2" height="18" style="fill: var(--probe-line)"/>
+      <path d="M21.6 3.6h5.8l-2.9 3.1zM21.6 28.4h5.8l-2.9-3.1z" style="fill: var(--probe-line)"/>
+    </symbol>
+    <pattern id="stripes" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect class="stripe-b" width="6" height="6"/>
+      <rect class="stripe-a" width="3" height="6"/>
+    </pattern>
+  </defs>
+</svg>
+
+<template id="third-party-notices"><pre>/*LICENSES*/</pre></template>
+<!--CONTEXTCANVAS_PROJECT_DATA-->
+<script>/*JS*/</script>
+</body>
+</html>
