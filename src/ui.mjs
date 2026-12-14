@@ -256,7 +256,7 @@ function renderClarity() {
     + (review ? '<ul class="clarity-findings">' + review + '</ul>' : '<p class="clarity-help">No warnings from the implemented checks. This is not a guarantee of correct setup.</p>')
     + '<button class="button" type="button" data-action="overview-review">Review findings and setup advice</button></section></div>'
     + '<footer class="clarity-foot"><p>Predictions from project files, not a recorded agent session.</p>'
-    + '<button class="linkish" type="button" data-view="contracts">Create context tests</button></footer>';
+    + '<button class="linkish" type="button" data-action="open-contracts">Create context tests</button></footer>';
 }
 
 function exploreOverview(filter = 'all', category = 'All') {
@@ -866,6 +866,11 @@ function renderDoctor() {
 // Context tests: user-authored assertions, with the same pure resolver as the CLI.
 const contractAgent = () => ui.agent === 'Codex' ? 'codex' : ui.agent === 'Claude Code' ? 'claude' : 'cursor';
 const manifest = () => ({schema: 1, checks: ui.contracts});
+const serializeContract = data => {
+  const pretty = JSON.stringify(data, null, 2) + '\n';
+  return utf8Length(pretty) <= MAX_CONTRACT_BYTES ? pretty : JSON.stringify(data);
+};
+let contractImportGeneration = 0;
 function contractPicker(a) {
   const agent = contractAgent();
   const status = a.links[ui.agent].status;
@@ -894,7 +899,7 @@ function addContract() {
     }
     const next = {schema: 1, checks: [...ui.contracts, check]};
     validateContracts(next);
-    if (utf8Length(JSON.stringify(next, null, 2)) > MAX_CONTRACT_BYTES) throw Error('Contract exceeds 64 KiB.');
+    if (utf8Length(serializeContract(next)) > MAX_CONTRACT_BYTES) throw Error('Contract exceeds 64 KiB.');
     ui.contracts.push(check);
     renderContracts();
     feedback.textContent = 'Added. Open Context tests to review or download.';
@@ -907,7 +912,7 @@ function renderContracts() {
   if (ui.view !== 'contracts') return;
   const box = $('contract-results');
   if (!count) {
-    box.innerHTML = '<div class="contract-empty"><h3>No tests yet</h3><p>Open File explorer, select a file and choose Add to tests. Or import an existing contract.</p><button class="button" type="button" data-view="explorer">Explore files</button></div>';
+    box.innerHTML = '<div class="contract-empty"><h3>No tests yet</h3><p>Open File explorer, select a file and choose Add to tests. Or import an existing contract.</p><button class="button" type="button" data-action="choose-contract-files">Explore files</button></div>';
     return;
   }
   let results;
@@ -929,7 +934,7 @@ function renderContracts() {
     }).join('') + '</ul>';
 }
 $('contract-download').addEventListener('click', () => {
-  if (ui.contracts.length) download(new Blob([JSON.stringify(manifest(), null, 2) + '\n'], {type: 'application/json'}), 'contextcanvas.contracts.json');
+  if (ui.contracts.length) download(new Blob([serializeContract(manifest())], {type: 'application/json'}), 'contextcanvas.contracts.json');
 });
 $('contract-import').addEventListener('change', async event => {
   const input = event.target;
@@ -937,17 +942,18 @@ $('contract-import').addEventListener('change', async event => {
   input.value = '';
   if (!file) return;
   const generation = ui.generation;
+  const importGeneration = ++contractImportGeneration;
   try {
     if (file.size > MAX_CONTRACT_BYTES) throw Error('Contract exceeds 64 KiB.');
     const data = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer()));
     validateContracts(data);
-    if (generation !== ui.generation) return;
+    if (generation !== ui.generation || importGeneration !== contractImportGeneration) return;
     // Import replaces the draft only after successful validation.
     ui.contracts = data.checks;
     $('contract-message').textContent = 'Imported contract; replaced the previous draft.';
     renderContracts();
   } catch (e) {
-    if (generation === ui.generation) $('contract-message').textContent = 'Could not import contract: ' + e.message;
+    if (generation === ui.generation && importGeneration === contractImportGeneration) $('contract-message').textContent = 'Could not import contract: ' + e.message;
   }
 });
 
@@ -1093,6 +1099,16 @@ document.addEventListener('click', event => {
     render();
     $('findings-title').focus({preventScroll: true});
     $('findings').scrollIntoView({block: 'start'});
+    return;
+  }
+  if (action === 'choose-contract-files') {
+    exploreOverview();
+    return;
+  }
+  if (action === 'open-contracts') {
+    ui.view = 'contracts';
+    render();
+    $('contracts-title').focus({preventScroll: true});
     return;
   }
   if (action === 'add-contract') {

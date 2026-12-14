@@ -58,7 +58,8 @@ def clean_exit(page):
 
 def open_diagnostics(page):
     page.locator('#workspace-nav [data-view="contracts"]').click()
-    page.locator('.contract-diagnostics summary').click() if not page.locator('.contract-diagnostics').evaluate('(el) => el.open') else None
+    if not page.locator('.contract-diagnostics').evaluate('(el) => el.open'):
+        page.locator('.contract-diagnostics summary').click()
     page.locator('#contracts [data-view="spectrum"]').click()
 
 

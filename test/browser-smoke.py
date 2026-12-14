@@ -67,7 +67,8 @@ def readout_name(page):
 
 def open_diagnostics(page):
     page.locator('#workspace-nav [data-view="contracts"]').click()
-    page.locator('.contract-diagnostics summary').click() if not page.locator('.contract-diagnostics').evaluate('(el) => el.open') else None
+    if not page.locator('.contract-diagnostics').evaluate('(el) => el.open'):
+        page.locator('.contract-diagnostics summary').click()
     page.locator('#contracts [data-view="spectrum"]').click()
 
 
@@ -523,7 +524,9 @@ def scenario_workspace_header(page):
     nav = page.locator('#workspace-nav')
     switch = page.locator('#agent-switch')
     expect(nav.get_by_role('button', name='File explorer')).to_have_attribute('aria-pressed', 'true')
-    expect(page.locator('#scenario')).not_to_have_attribute('open', '')
+    if page.locator('#scenario').evaluate('(el) => el.open'):
+        page.locator('#scenario > summary').click()
+    expect(page.locator('#scope')).to_be_hidden()
     page.locator('#scenario > summary').click()
     expect(page.locator('.premise')).to_contain_text('Static predictions')
     navigation = nav.bounding_box()

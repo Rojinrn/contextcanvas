@@ -1,6 +1,6 @@
-import json
 """Exercise a real ContextCanvas CLI report over file:// with an offline browser."""
 
+import json
 import os
 import re
 from pathlib import Path
